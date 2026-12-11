@@ -12,6 +12,7 @@
 - **never twice.** a module and its single script share the single script's page flag (`xembedLoaded`, …); whichever runs first does the work. two copies of xtweaks: the second stays inactive (`xtweaksLoaded`).
 - **same settings event.** the panel announces itself on `13c37:settings-open`, like the single scripts, so all panels close each other.
 - **port order: embed, save, viewer.** smallest and most isolated first; the viewer (twOpenOriginalImage, ~6500 lines with `@require` libraries and `GM_xmlhttpRequest`) last.
+- **tests per module.** each module keeps its single script's suite and fixtures in `tests/<module>/`, run against the built `xtweaks.user.js`; the fixtures differ per script, and merging them would mean rewriting checks that already pass.
 - **credits stay.** the viewer is furyu's twOpenOriginalImage at its core; the readme credits it.
 
 ## rejected

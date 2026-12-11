@@ -26,7 +26,8 @@ jobs:
       # the committed script is what users install: it must be exactly what src/ builds
       - run: node build.js --check
       - run: node --check xtweaks.user.js
-      - run: python tests/suite.py
+      - run: python tests/embed/suite.py
+      - run: python tests/save/suite.py
 
   actionlint:
     runs-on: ubuntu-latest

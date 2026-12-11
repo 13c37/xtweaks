@@ -8,7 +8,7 @@ const path = require('path');
 const SRC = path.join(__dirname, 'src');
 const OUT = path.join(__dirname, 'xtweaks.user.js');
 // order of the settings panel
-const MODULES = ['embed'];
+const MODULES = ['embed', 'save'];
 
 const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const indent = (text) => text.replace(/^(?=.)/gm, '  ');

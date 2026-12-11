@@ -1,11 +1,11 @@
 # contributing
 
-userscript that bundles the author's x tweaks (xembed, later xsave and twOpenOriginalImage) into one script with one settings panel; usage and changelog in [README.md](README.md), decisions in [docs/decisions.md](docs/decisions.md), what's done and what's next in [docs/state.md](docs/state.md).
+userscript that bundles the author's x tweaks (xembed and xsave, later twOpenOriginalImage) into one script with one settings panel; usage and changelog in [README.md](README.md), decisions in [docs/decisions.md](docs/decisions.md), what's done and what's next in [docs/state.md](docs/state.md).
 
 ## git and prs
 
 - work on a branch, open a pr, squash-merge it once ci is green (title = pr title), then delete the branch.
-- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and the playwright suite on every pr, plus actionlint on the workflows.
+- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and every module's playwright suite on every pr, plus actionlint on the workflows.
 - pin actions to a commit sha with the version as a comment (`uses: actions/checkout@<sha> # v7.0.1`).
 - lasting decisions go into this file or `docs/` in the same pr that makes them.
 
@@ -35,7 +35,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### tests
 
-- run `node build.js && python tests/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
+- run `node build.js`, then every `tests/<module>/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
 - a bug fix comes with a check that fails without it; new behaviour comes with checks. a ported module brings its single script's checks along. the fixtures copy how x builds its pages: when x changes its markup, change the fixture first.
 - the suite cannot see the real x: check user-facing changes in the real browser on both layouts before merging (see testing setup).
 
