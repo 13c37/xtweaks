@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['xtweaks.user.js', 'build.js', 'src/**', 'tests/**', '.github/workflows/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - run: pip install -r tests/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      # the committed script is what users install: it must be exactly what src/ builds
+      - run: node build.js --check
+      - run: node --check xtweaks.user.js
+      - run: python tests/suite.py
+
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # go and shellcheck are preinstalled on ubuntu runners; without shellcheck
+      # actionlint silently skips run: scripts, so fail instead.
+      - run: shellcheck --version
+      - run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: actionlint

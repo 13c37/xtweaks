@@ -1,0 +1,83 @@
+<!doctype html><html lang="en" dir="ltr" data-app-env="prod" data-theme="dark"><head><meta charset="utf-8"><title>x (x-web layout)</title>
+<script>if (new URLSearchParams(location.search).get('light')) document.documentElement.dataset.theme = 'light';</script>
+<style>
+:root,[data-theme=light]{--x-bg-primary:#fff;--x-fg-primary:#000;--x-fg-brand:#1d9bf0;--x-font-sans:TwitterChirp,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+:root[data-theme=dark]{--x-bg-primary:#000;--x-fg-primary:#fff}
+body{margin:0;font:15px Arial,sans-serif;background:var(--x-bg-primary);color:var(--x-fg-primary)}
+article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid #333}
+article article{width:auto}
+[role=group]{display:flex;gap:20px;align-items:center}
+[role=group] button:not(.xt-embed-btn){all:unset;display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center}
+[role=group] button:not(.xt-embed-btn) svg{width:22px;height:22px;color:rgb(113, 118, 123);fill:currentColor}
+[role=dialog]{position:fixed;inset:0;background:#000c;display:flex;align-items:flex-end;justify-content:center}
+[role=menu]{position:fixed;top:40px;right:40px;background:#000;border:1px solid #333}
+[role=menuitem]{display:flex;gap:8px;padding:12px;cursor:pointer}
+</style></head>
+<body><div id="timeline"></div>
+<script>
+// x-web client, modelled on x.com in dec 2026: posts sit in a [role=link][data-href] wrapper (the element that gets
+// focus), the action bar is found through data-engagement-action, quoted posts are their own <article> in an
+// embedded-tweet-frame. share is a base-ui menu trigger; the menu is portalled to <body>, points back to the trigger
+// with aria-labelledby, and "copy link" is the item with the icon-link icon. the photo viewer (/user/status/id/photo/n)
+// is a dialog whose action bar sits outside any article.
+const Q = new URLSearchParams(location.search);
+window.__xtoast = 0;
+// ?lang=fi: a menu the script can't read (a language it doesn't know, an icon renamed), only the clipboard fallback catches it
+const LANG = Q.get('lang') === 'fi' ? 'Kopioi linkki' : '';
+const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"${name ? ` data-icon="${name}" role="img"` : ''}><path d="M3 3h18v18H3z"></path></svg>`;
+const POSTS = [
+  { user: 'nasa', id: '1001' },
+  { user: 'alice', id: '1002', quote: { user: 'bob', id: '1003' } },
+  { user: 'carol', id: '1004', nested: true },
+];
+let seq = 0;
+const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
+  <div data-engagement-action="reply"><button>${icon()}</button></div><div data-engagement-action="retweet"><button>${icon()}</button></div>
+  <div data-engagement-action="like"><button>${icon()}</button></div><a href="#">views</a>
+  <div><span data-engagement-action="bookmark"><button>${icon()}</button></span><button data-engagement-action="share" aria-label="Share"
+    aria-haspopup="menu" data-slot="xds-menu-trigger" id="base-ui-${++seq}">${icon()}</button></div></div>`;
+const head = (p) => `<div><span>@${p.user}</span> · <a href="/${p.user}/status/${p.id}"><time>dec 1</time></a></div>`;
+const quote = (q) => q ? `<div role="link" tabindex="0" data-href="/${q.user}/status/${q.id}" data-slot="embedded-tweet-frame">
+  <a aria-hidden="true" href="/${q.user}/status/${q.id}"></a><article id="t${q.id}">${head(q)}<p>quoted ${q.id}</p></article></div>` : '';
+const post = (p) => {
+  const html = `<div role="link" tabindex="0" data-href="/${p.user}/status/${p.id}"><a aria-hidden="true" href="/${p.user}/status/${p.id}"></a>
+    <article id="t${p.id}">${head(p)}<p>post ${p.id}</p>${quote(p.quote)}${actions()}</article></div>`;
+  return p.nested ? `<article class="outer">${html}</article>` : html;
+};
+document.getElementById('timeline').innerHTML = POSTS.map(post).join('') + '<textarea id="compose"></textarea>';
+const viewer = location.pathname.match(/^\/(\w+)\/status\/(\d+)\/photo\/\d+/);
+if (viewer) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" data-slot="xds-modal-surface" aria-label="Media Viewer">${actions()}</div>`);
+
+// what x's own "copy link" does: the x.com link with a tracking parameter, plus x's own toast
+const postPath = (share) => {
+  const wrapper = share.closest('[data-href]');
+  if (wrapper) return wrapper.dataset.href;
+  const m = location.pathname.match(/^\/\w+\/status\/\d+/);
+  return m && m[0];
+};
+function closeMenu() { document.querySelector('[data-base-ui-portal]')?.remove(); }
+function openMenu(share) {
+  closeMenu();
+  const id = `menu-${share.id}`;
+  share.setAttribute('aria-controls', id);
+  document.body.insertAdjacentHTML('beforeend', `<div data-base-ui-portal><div role="presentation" data-open>
+    <div role="menu" id="${id}" data-slot="xds-menu-content" aria-labelledby="${share.id}" tabindex="-1">
+      <div role="menuitem" tabindex="-1" data-slot="xds-menu-item"><span>${icon('icon-chat')}</span><div>Send via Chat</div></div>
+      <div role="menuitem" tabindex="-1" data-slot="xds-menu-item" id="copy"><span>${icon(LANG ? 'icon-chain' : 'icon-link')}</span><div>${LANG || 'Copy link'}</div></div>
+      <div role="menuitem" tabindex="-1" data-slot="xds-menu-item"><div>Share post via …</div></div></div></div></div>`);
+  document.getElementById('copy').addEventListener('click', () => {
+    navigator.clipboard.writeText(`https://x.com${postPath(share)}?s=46&t=abc`);
+    window.__xtoast++;
+    closeMenu();
+  });
+}
+document.addEventListener('click', (e) => {
+  const share = e.target.closest('[data-engagement-action="share"]');
+  if (share) openMenu(share);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMenu();
+  if (e.key === 'Enter' && e.target.matches?.('[role="menuitem"]')) e.target.click();
+});
+window.__ready = true;
+</script></body></html>

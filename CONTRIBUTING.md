@@ -1,0 +1,60 @@
+# contributing
+
+userscript that bundles the author's x tweaks (xembed, later xsave and twOpenOriginalImage) into one script with one settings panel; usage and changelog in [README.md](README.md), decisions in [docs/decisions.md](docs/decisions.md), what's done and what's next in [docs/state.md](docs/state.md).
+
+## git and prs
+
+- work on a branch, open a pr, squash-merge it once ci is green (title = pr title), then delete the branch.
+- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and the playwright suite on every pr, plus actionlint on the workflows.
+- pin actions to a commit sha with the version as a comment (`uses: actions/checkout@<sha> # v7.0.1`).
+- lasting decisions go into this file or `docs/` in the same pr that makes them.
+
+## writing style: lowercase only
+
+everything written in this repo is lowercase: commit messages, pr titles and bodies, issue and review comments, readmes and other docs, headings.
+- this includes names and acronyms: x, twitter, github, discord, ci, pr.
+- keep the original case only where changing it would break something: code, identifiers, file names and paths, commands, env vars, urls, ui strings the script shows (`Copy embed link`), and anything inside `backticks` or code blocks.
+- commits: conventional commits, lowercase subject, e.g. `fix(embed): find copy link in the new share menu`. the scope is the module id or `core`.
+
+## repo-specific rules
+
+### build
+
+- edit `src/`, never `xtweaks.user.js`: `node build.js` writes it by plain concatenation (header, then core, modules and start inside one function). no dependencies, no bundler.
+- commit the built `xtweaks.user.js` with its sources: userscript managers install and update from the raw github url.
+- module order in the settings panel is the `MODULES` list in `build.js`.
+
+### modules
+
+- one tweak = one file `src/modules/<id>.js` that calls `defineModule({ id, name, hint, defaults, fields, load, clean, sync, start })` (documented in `src/core.js`).
+- `id` is the storage key (`GM_getValue(id)`) and the css prefix (`xt-<id>-…`): never rename it, users' settings live under it.
+- everything a module does happens inside `start(settings)`; nothing at load time. the core starts each module in its own `try`, so one broken module can't take the others down.
+- a module returns `{ refresh }` when saved settings should apply without a reload.
+- each module stays a faithful port of its single script. a fix in one goes into the other in the same go, with the same test.
+- a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …) and sets it itself, so whichever runs first wins.
+
+### tests
+
+- run `node build.js && python tests/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
+- a bug fix comes with a check that fails without it; new behaviour comes with checks. a ported module brings its single script's checks along. the fixtures copy how x builds its pages: when x changes its markup, change the fixture first.
+- the suite cannot see the real x: check user-facing changes in the real browser on both layouts before merging (see testing setup).
+
+### releases
+
+- not released yet: the first release (and `release.yml`, copied from the single scripts) comes with the maintainer's go, see [docs/state.md](docs/state.md).
+- every user-facing change bumps `@version` in `src/header.js` and adds a `### <version>` entry under `## changelog` in [README.md](README.md), in the same commit. userscript managers update from the raw github url (`@updateURL`), so a merge to `main` is a release.
+- the changelog lists user-facing changes only, in plain words; no refactors, tests or ci.
+
+### x's two layouts
+
+x serves the old react native client (`#react-root`, `data-testid`) or the new one (x-web: `<html data-app-version>`, no `data-testid`). both must keep working. notes and selectors: twOpenOriginalImage's [docs/x-new-ui-notes.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/x-new-ui-notes.md).
+
+### testing setup
+
+maintainer: violentmonkey on helium (chromium, windows), 1440p at 125 % and 1080p, dark and light themes.
+
+### related
+
+- [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave) and [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) are the single scripts. they stay maintained for people who want just one tweak.
+- all of them talk through one document event, `13c37:settings-open`: opening one settings panel closes the others. the name is a contract: change it in all scripts in the same release, never in one.
+- the repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`, and the github settings (description style, topics, the "protect main" ruleset, the greasy fork push webhook). change shared conventions in all repos together.
