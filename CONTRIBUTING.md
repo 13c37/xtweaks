@@ -70,5 +70,5 @@ maintainer: violentmonkey on helium (chromium, windows), 1440p at 125 % and 1080
 ### related
 
 - [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave) and [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) are the single scripts. they stay maintained for people who want just one tweak.
-- all of them talk through one document event, `13c37:settings-open`: opening one settings panel closes the others. the name is a contract: change it in all scripts in the same release, never in one.
-- the repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`, and the github settings (description style, greasy fork as homepage, topics, the "protect main" ruleset, the greasy fork push webhook). change shared conventions in all repos together.
+- the four scripts (xembed, xsave, twOpenOriginalImage and xtweaks) talk through one document event, `13c37:settings-open`: opening one settings panel closes the others. the name is a contract: change it in all four scripts in the same release, never in one.
+- all four repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`, and the github settings (description style, greasy fork as homepage, topics, the "protect main" ruleset, the greasy fork push webhook). change shared conventions in all four repos together.
