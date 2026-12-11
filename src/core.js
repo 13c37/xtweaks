@@ -117,6 +117,7 @@ function openSettings() {
   };
   const close = () => {
     overlay.remove();
+    theme.disconnect();
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener(PANEL_EVENT, onOtherPanel);
   };
@@ -155,6 +156,10 @@ function openSettings() {
         h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: 'github', className: 'xt-link' }),
         button('save', 'xt-primary', save),
         button('close', 'xt-secondary', close))));
+  // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
+  const theme = new MutationObserver(() => overlay.firstChild.classList.toggle('xt-dark', isDark()));
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
   overlay.addEventListener('change', sync);
   fill((mod) => store[mod.id], isOn);
   document.addEventListener('keydown', onKey, true);

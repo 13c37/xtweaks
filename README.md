@@ -89,6 +89,10 @@ changed viewer settings apply after reloading x.
 
 ## changelog
 
+### 0.1.1
+
+- the settings panel follows x's theme while it is open (dark ↔ light), on both layouts
+
 ### 0.1.0
 
 - first version: embed links (everything xembed 1.0.1 does), download button (everything xsave 1.4.2 does), photo viewer (everything twOpenOriginalImage 0.1.51 does), one settings panel with a switch per tweak

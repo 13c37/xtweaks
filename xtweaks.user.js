@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.1.0
+// @version      0.1.1
 // @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (fixupx, fxtwitter, vxtwitter, …) a download button for original-quality photos, videos and GIFs, and an original-size photo viewer (j / k, zip, copy). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -156,6 +156,7 @@
     };
     const close = () => {
       overlay.remove();
+      theme.disconnect();
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener(PANEL_EVENT, onOtherPanel);
     };
@@ -194,6 +195,10 @@
           h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: 'github', className: 'xt-link' }),
           button('save', 'xt-primary', save),
           button('close', 'xt-secondary', close))));
+    // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
+    const theme = new MutationObserver(() => overlay.firstChild.classList.toggle('xt-dark', isDark()));
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
     overlay.addEventListener('change', sync);
     fill((mod) => store[mod.id], isOn);
     document.addEventListener('keydown', onKey, true);
