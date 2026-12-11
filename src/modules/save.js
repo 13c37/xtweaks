@@ -1,5 +1,6 @@
 // ── save: a download button on every post with media ───────────────────────
 // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
+// in sync with xsave 1.4.3
 defineModule((() => {
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
 

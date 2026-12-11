@@ -31,9 +31,17 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - everything a module does happens inside `start(settings)`; nothing at load time. the core starts each module in its own `try`, so one broken module can't take the others down.
 - a module returns `{ refresh }` when saved settings should apply without a reload; without it, saving changed settings asks for a reload.
 - a module that should also run on photo pages (`pbs.twimg.com/media/…`) sets `imagePages: true`; there the others don't start and there is no settings menu.
-- each module stays a faithful port of its single script. a fix in one goes into the other in the same go, with the same test.
+- each module stays a faithful port of its single script; how fixes move between them: [fixes between xtweaks and the single scripts](#fixes-between-xtweaks-and-the-single-scripts).
 - a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …, for the viewer the `#twOpenOriginalImage_touched` element) and sets it itself, so whichever runs first wins.
 - the viewer module is twOpenOriginalImage's code unchanged inside `viewer()`; only its settings moved into the shared panel. copy fixes between the two as they are, in the single script's style.
+
+### fixes between xtweaks and the single scripts
+
+- a fix in a single script is ported in the same round: to its module (`src/modules/<id>.js`), or to `src/core.js` when it touches the shared settings panel (theme, toast, `13c37:settings-open`). its own pr here, its own `@version` bump and changelog line, and the single script's new check in `tests/<module>/`.
+- the other way round too: a fix made here that applies to a single script goes there in the same round, with its own version bump; a panel fix in core goes to all three.
+- the viewer is copied as is, in the single script's style (see above); embed and save keep the single script's logic inside the module shape, so port the change, not the whole file.
+- each module's top comment ends with `in sync with <script> <version>`: set it to the single script's `@version` in the port pr. single-script releases without anything to port (only its own header, menu or settings window) still move the marker, in a `docs:` pr without a version bump.
+- the daily cloud check (design in twOpenOriginalImage's [docs/low-maintenance.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/low-maintenance.md)) reports a single script whose `@version` is ahead of the marker, and a single-script code change with no counterpart here after a day.
 
 ### tests
 

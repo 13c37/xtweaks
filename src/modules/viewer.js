@@ -3,6 +3,7 @@
 // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
 // viewer() below is that script's code, unchanged except for its guard message. only the settings
 // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
+// in sync with twOpenOriginalImage 0.1.51
 //
 // The MIT License (MIT)
 // 
