@@ -1,5 +1,7 @@
 **three x (twitter) tweaks in one script, each with its own switch**: embed links for discord, a download button, and an original-size photo viewer. one settings panel for all of them.
 
+<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo.webp" alt="demo: photo viewer, embed link, download button and the one settings panel" width="800">
+
 **works on the new x layout** (the x-web redesign rolling out since november 2026) **and the old one.** nothing to set up.
 
 ### what you get
