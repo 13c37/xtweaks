@@ -1,0 +1,89 @@
+name: release
+
+# creates tag v<version> + a github release for the userscript's @version, once.
+# runs on every push to main that touches the script (or this workflow); a push
+# without a version bump finds the tag already there and does nothing.
+
+on:
+  push:
+    branches: [main]
+    paths: ['xtweaks.user.js', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SCRIPT: xtweaks.user.js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: read version
+        id: version
+        run: |
+          version=$(sed -n '/^\/\/ ==UserScript==/,/^\/\/ ==\/UserScript==/s|^// @version[[:space:]]\+\([^[:space:]]\+\).*|\1|p' "$SCRIPT")
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error file=$SCRIPT::no valid @version in the header (got '$version')"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "@version: $version"
+
+      - name: check tag
+        id: tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --silent 2>/dev/null; then
+            echo "tag v$VERSION exists, nothing to release"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: release notes from readme changelog
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # body of "### <version>" up to the next heading, outer blank lines trimmed
+          awk -v want="### $VERSION" '
+            $0 == want { on = 1; next }
+            on && /^#/ { exit }
+            on && NF { if (n) for (i = 1; i <= gap; i++) print ""; print; n++; gap = 0; next }
+            on && n { gap++ }
+          ' README.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error file=README.md::no changelog entry '### $VERSION' in README.md"
+            exit 1
+          fi
+          # shellcheck disable=SC2016 # backticks are literal markdown, not command substitution
+          printf '\ninstall: click `%s` below with a userscript manager installed.\n' "$SCRIPT" >> notes.md
+          cat notes.md
+
+      - name: syntax check
+        if: steps.tag.outputs.exists == 'false'
+        run: node --check "$SCRIPT"
+
+      - name: create tag and release
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "$SCRIPT" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --notes-file notes.md \
+            --latest

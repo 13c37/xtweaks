@@ -43,9 +43,10 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### releases
 
-- not released yet: the first release (and `release.yml`, copied from the single scripts) comes with the maintainer's go, see [docs/state.md](docs/state.md).
 - every user-facing change bumps `@version` in `src/header.js` and adds a `### <version>` entry under `## changelog` in [README.md](README.md), in the same commit. userscript managers update from the raw github url (`@updateURL`), so a merge to `main` is a release.
 - the changelog lists user-facing changes only, in plain words; no refactors, tests or ci.
+- `.github/workflows/release.yml` turns a new `@version` on `main` into tag `v<version>` and a github release with that changelog entry as notes and the script attached. never tag or release by hand; a push without a version bump releases nothing.
+- `GREASYFORK.md` is the additional info for the greasy fork listing; update it when user-facing text changes.
 
 ### x's two layouts
 
