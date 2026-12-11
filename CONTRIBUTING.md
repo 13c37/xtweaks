@@ -1,6 +1,6 @@
 # contributing
 
-userscript that bundles the author's x tweaks (xembed and xsave, later twOpenOriginalImage) into one script with one settings panel; usage and changelog in [README.md](README.md), decisions in [docs/decisions.md](docs/decisions.md), what's done and what's next in [docs/state.md](docs/state.md).
+userscript that bundles the author's x tweaks (xembed, xsave and twOpenOriginalImage) into one script with one settings panel; usage and changelog in [README.md](README.md), decisions in [docs/decisions.md](docs/decisions.md), what's done and what's next in [docs/state.md](docs/state.md).
 
 ## git and prs
 
@@ -27,11 +27,13 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 ### modules
 
 - one tweak = one file `src/modules/<id>.js` that calls `defineModule({ id, name, hint, defaults, fields, load, clean, sync, start })` (documented in `src/core.js`).
-- `id` is the storage key (`GM_getValue(id)`) and the css prefix (`xt-<id>-…`): never rename it, users' settings live under it.
+- `id` is the storage key (`GM_getValue(id)`) and the css prefix (`xt-<id>-…`): never rename it, users' settings live under it. exception: the viewer keeps twOpenOriginalImage's own dom and css names (see [docs/decisions.md](docs/decisions.md)).
 - everything a module does happens inside `start(settings)`; nothing at load time. the core starts each module in its own `try`, so one broken module can't take the others down.
-- a module returns `{ refresh }` when saved settings should apply without a reload.
+- a module returns `{ refresh }` when saved settings should apply without a reload; without it, saving changed settings asks for a reload.
+- a module that should also run on photo pages (`pbs.twimg.com/media/…`) sets `imagePages: true`; there the others don't start and there is no settings menu.
 - each module stays a faithful port of its single script. a fix in one goes into the other in the same go, with the same test.
-- a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …) and sets it itself, so whichever runs first wins.
+- a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …, for the viewer the `#twOpenOriginalImage_touched` element) and sets it itself, so whichever runs first wins.
+- the viewer module is twOpenOriginalImage's code unchanged inside `viewer()`; only its settings moved into the shared panel. copy fixes between the two as they are, in the single script's style.
 
 ### tests
 

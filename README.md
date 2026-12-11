@@ -8,8 +8,9 @@ small tweaks for x (twitter) in one userscript, each with its own switch in one 
 |---|---|---|
 | **embed links** | x's **copy link** copies `https://fixupx.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (fixupx.com, fxtwitter.com, vxtwitter.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
 | **download button** | one download button per post with media: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
+| **photo viewer** | click a photo to see all photos of the post in original size, one below the other: <kbd>j</kbd> / <kbd>k</kbd> to step through, download one or all, zip, copy as png. drag photo carousels with the mouse | [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
 
-coming next: the original-size image viewer ([twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage)). want only one tweak? the single scripts stay maintained.
+want only one tweak? the single scripts stay maintained.
 
 ## install
 
@@ -17,7 +18,7 @@ coming next: the original-size image viewer ([twOpenOriginalImage](https://githu
 2. chrome / edge only: open `chrome://extensions` (or `edge://extensions`), open your manager's **details** and enable **allow user scripts** (on older versions: turn on **developer mode** instead). without this, manifest v3 browsers don't run userscripts.
 3. install [`xtweaks.user.js`](https://raw.githubusercontent.com/13c37/xtweaks/main/xtweaks.user.js), then reload x.com.
 
-updates arrive automatically through your userscript manager. if you use a single script (xembed, xsave) too, xtweaks leaves that tweak to it, so nothing runs twice; remove the single script to manage everything here.
+updates arrive automatically through your userscript manager. if you use a single script (xembed, xsave, twOpenOriginalImage) too, xtweaks leaves that tweak to it, so nothing runs twice; remove the single script to manage everything here.
 
 ## usage
 
@@ -48,10 +49,38 @@ click the download button in the action bar of a post.
 | save gifs as | `.gif` | `.gif` converts in the browser, `.mp4` saves x's original file (smaller, instant) |
 | gif frame rate | auto | auto reads the clip's own frame rate from the mp4 (capped at 25 fps) and lowers it for long or large clips to keep files around 10–25 mb, never below 10 fps. 10 / 15 / 25 fps force a rate |
 
-## troubleshooting
+### photo viewer
+
+click any photo in a post (or turn on *show a button on posts*):
+
+| action | default |
+|---|---|
+| all images on one page | click |
+| one image per page | <kbd>alt</kbd> + click |
+| download selected image | <kbd>shift</kbd> + click |
+
+in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close. <kbd>v</kbd> opens the viewer for the post in view.
+
+changed viewer settings apply after reloading x.
+
+| setting | default | what it does |
+|---|---|---|
+| clicking a photo opens the original | on | off: x's own photo view; the post button and <kbd>v</kbd> still open the viewer |
+| drag photo carousels with the mouse | on | new layout: drag a carousel like a page |
+| click / alt + click / shift + click | all on one page / one per page / download selected | what each click does: all images on one page, one image per page, download selected image, download all images, download as zip, do nothing (not for a plain click) |
+| open in overlay (same tab) | on | off: opens a new tab |
+| load timeline photos in original size | off | sharper timeline photos, more data |
+| show a button on posts | off | an icon button in the action bar of posts with photos |
+| label | empty | text on that button; empty = icon only |
+| download button on image pages | on | a download button on `pbs.twimg.com/media/…` pages |
+| auto-hide the download button in the overlay | on | the download bar over each photo fades out until the mouse is over it |
+| single downloads use zip file names | on | `user-id-img1.jpg` like inside the zip |
+| drop “-orig” from file names | off | |
+
 
 - **nothing happens**: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
 - **a tweak does nothing, the others work**: it may be switched off in the settings, or the single script for it is installed too and does the work (see install). a tweak that fails logs an error and leaves the others running.
+- **clicking a photo opens x's own view**: *clicking a photo opens the original* is off, or the photo viewer is switched off (the post button and <kbd>v</kbd> work either way when it's on).
 - **download button shows fail right away**: neither the page data nor the embed api had the post (deleted, protected or age-restricted posts). reload the page and retry.
 - **nothing downloads with tampermonkey**: settings → downloads (beta) → set download mode to **browser api** and make sure `jpg`, `png`, `webp`, `mp4` and `gif` are in the whitelist. the fetch fallback covers most other cases.
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
@@ -60,12 +89,15 @@ click the download button in the action bar of a post.
 
 ### 0.1.0
 
-- first version: embed links (everything xembed 1.0.1 does), download button (everything xsave 1.4.2 does), one settings panel with a switch per tweak
+- first version: embed links (everything xembed 1.0.1 does), download button (everything xsave 1.4.2 does), photo viewer (everything twOpenOriginalImage 0.1.51 does), one settings panel with a switch per tweak
 
 ## credits
 
-the tweaks come from the single scripts [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave) and [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) (a fork of [furyu](https://github.com/furyutei)'s original).
+the tweaks come from the single scripts [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave) and [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage).
+
+- the photo viewer is **[furyu](https://github.com/furyutei)**'s twOpenOriginalImage (2016–), maintained by coxxs (0.1.17–0.1.22) and 13c37 (0.1.23+). donations to furyu: <https://memo.furyutei.com/about#send_donation>
+- its new-layout detection follows ideas from [control panel for twitter](https://github.com/insin/control-panel-for-twitter) by jonny buchanan (mit).
 
 ## license
 
-[mit](LICENSE)
+[mit](LICENSE). the photo viewer's original copyright © 2016 furyu; the libraries the userscript manager loads ([jszip](https://github.com/Stuk/jszip), mit or gplv3, and [filesaver.js](https://github.com/eligrey/FileSaver.js), mit) keep their own licences.

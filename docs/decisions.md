@@ -14,6 +14,10 @@
 - **port order: embed, save, viewer.** smallest and most isolated first; the viewer (twOpenOriginalImage, ~6500 lines with `@require` libraries and `GM_xmlhttpRequest`) last.
 - **tests per module.** each module keeps its single script's suite and fixtures in `tests/<module>/`, run against the built `xtweaks.user.js`; the fixtures differ per script, and merging them would mean rewriting checks that already pass.
 - **credits stay.** the viewer is furyu's twOpenOriginalImage at its core; the readme credits it.
+- **viewer settings in the shared panel, no gm_config.** the viewer's 13 settings keep the single script's keys and defaults; `OPERATION` became the module switch, and the gm_config window's own theme and translucency settings went with it. no `@require` for gm_config, one panel for everything.
+- **the viewer applies settings after a reload.** it reads its options once at start (like the single script, which reloaded the page itself after a change); the core asks for a reload when a module without `refresh` had its settings changed.
+- **the viewer keeps its own names.** its dom, css and the `#twOpenOriginalImage_touched` guard stay as in twOpenOriginalImage instead of `xt-viewer-…`: only one of the two ever runs, and renaming would touch hundreds of lines and every check, and make fixes harder to copy between them.
+- **xtweaks loads jszip and filesaver for everyone** (`@require`, cdnjs, pinned versions), and runs on `pbs.twimg.com/media/*` for the viewer's download button there; the other modules don't start on those pages.
 
 ## rejected
 
@@ -21,7 +25,3 @@
 - **importing settings from the single scripts**: userscript managers keep `GM_getValue` storage per script, so xtweaks can't read xembed's settings. the embed settings are few; users set them once.
 - **a bundler (esbuild, rollup)**: a dependency and a build step that would hide the code greasy fork reviews.
 - **switching modules on or off without a reload**: see above.
-
-## open
-
-- the viewer module needs `@require` (jszip, filesaver, gm_config) and `GM.*` / `GM_xmlhttpRequest` grants in the suite's header, so everyone gets them even with the viewer off. decide when porting it whether to keep gm_config or move its settings into the shared panel.
