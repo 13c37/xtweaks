@@ -8,6 +8,7 @@ python -m playwright install chromium
 node build.js
 python tests/embed/suite.py
 python tests/save/suite.py
+python tests/viewer/suite.py
 ```
 
 `python tests/<module>/suite.py path/to/other.user.js` runs the checks against another copy of the script, e.g. the one on `main`, to see whether a check catches a bug.
@@ -15,8 +16,9 @@ python tests/save/suite.py
 covers:
 - **embed** (`tests/embed`, ported from xembed; x-web fixture modelled on x.com in dec 2026: base-ui share menu, `icon-link`, the photo viewer dialog), on both layouts: relabelling and taking over x's copy link (click and enter), the menu closing, the toast, quoted posts, ctrl + c on a focused post and a focused quote, ctrl + c with a text selection, the clipboard fallback for a menu the script can't read, the optional button, everything switched off; the photo viewer, preset, custom and invalid domains.
 - **save** (`tests/save`, ported from xsave): one button per post with media on both layouts (none on text posts, quoted posts or outer articles), labels, icon size and colour taken from x's own icons, graphql capture over fetch and xhr in both json shapes, the inline ssr payload, quoted media, highest-bitrate video, the embed api and dom fallbacks, the fail state and its reset, recycled articles, the `GM_download` → blob fallback, file name template and sanitising, gif conversion (frame count, delay, auto and forced fps, mp4 fallback).
-- **settings panel** (both suites): defaults, theme, save, reset, esc, the shared `13c37:settings-open` event.
-- **modules**: one switch per tweak, a tweak switched off greys out its settings, is stored and stays off after a reload; save switched off adds no buttons; the standalone xembed or xsave running too.
+- **viewer** (`tests/viewer`, ported from twOpenOriginalImage; 20 canvas-drawn photos in `tests/viewer/.cache`, served with a delay, one only as png): the viewer on both layouts (all photos in order, jump to the clicked photo, j / k, esc, scrolling, size and background), alt / shift / ctrl + click, downloads and zip names, the png fallback, new-tab mode, the japanese ui, the post button and its colours, carousels and dragging, quote posts, the fallback for an unknown layout, key c copying a photo, x's theme and accent colour; its settings in the shared panel (13 fields, lowercase, the label following the button switch, saved under the single script's keys, applied after a reload); the viewer switched off and the standalone twOpenOriginalImage running too.
+- **settings panel** (all suites): defaults, theme, save, reset, esc, the shared `13c37:settings-open` event.
+- **modules** (embed and save suites): one switch per tweak, a tweak switched off greys out its settings, is stored and stays off after a reload; save switched off adds no buttons; the standalone xembed or xsave running too.
 - a second copy of the script, and page errors.
 
 `save/clip.mp4` is the gif test clip: 64x48, 20 fps, 2 s. it is vp9 because playwright's chromium has no h264. made with

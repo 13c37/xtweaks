@@ -9,6 +9,7 @@ if (unsafeWindow.xtweaksLoaded) return;
 unsafeWindow.xtweaksLoaded = true;
 
 const LOG = '[xtweaks]';
+const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
 
 /**
  * @typedef {object} Module
@@ -20,7 +21,9 @@ const LOG = '[xtweaks]';
  * @property {(settings: object) => void} [load]   fixes stored values after loading (e.g. a removed preset)
  * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
  * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
- * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on
+ * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
+ *   refresh, changed settings apply after reloading x
+ * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
  */
 /** @type {Module[]} */
 const MODULES = [];
@@ -56,6 +59,7 @@ function toast(text) {
 function startModules() {
   for (const mod of MODULES) {
     store[mod.id] = { ...mod.defaults, ...GM_getValue(mod.id, {}) };
+    if (IMAGE_PAGE && !mod.imagePages) continue;
     try {
       mod.load?.(store[mod.id]);
       if (isOn(mod)) running[mod.id] = mod.start(store[mod.id]) || {};
@@ -119,18 +123,22 @@ function openSettings() {
   const onOtherPanel = () => announcing || close();
   const save = () => {
     let reload = false;
+    let apply = false;
     for (const mod of MODULES) {
       const { '': on, ...fields } = inputs[mod.id];
       const settings = store[mod.id];
+      const before = JSON.stringify(settings);
       for (const [key, input] of Object.entries(fields)) settings[key] = mod.clean ? mod.clean(key, value(input)) : value(input);
       GM_setValue(mod.id, { ...settings });
       if (on.checked !== isOn(mod)) reload = true;
       enabled[mod.id] = on.checked;
-      running[mod.id]?.refresh?.();
+      if (running[mod.id]?.refresh) running[mod.id].refresh();
+      else if (running[mod.id] && JSON.stringify(settings) !== before) apply = true;
     }
     GM_setValue('modules', { ...enabled });
     close();
     if (reload) toast('Reload x to switch tweaks on or off');
+    else if (apply) toast('Reload x to apply the changes');
   };
   const onKey = (e) => e.key === 'Escape' && (e.stopPropagation(), close());
   const button = (textContent, className, onclick) => h('button', { type: 'button', textContent, className, onclick });

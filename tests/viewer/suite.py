@@ -1,0 +1,568 @@
+"""Release checks for the viewer module of xtweaks (original-size photo viewer), ported from the standalone twOpenOriginalImage.
+
+Runs the userscript on simulated x.com pages (old layout: fixture.html, x-web layout: fixture_new.html) in headless
+Chromium and checks the viewer, downloads, scrolling, settings and fonts. Photos are served locally with an artificial
+delay; one photo exists only as PNG to exercise the format fallback. The userscript manager's GM_* functions are
+stand-ins (jszip and FileSaver too, which the manager loads from @require). Build first: node build.js
+
+    pip install -r tests/requirements.txt && python -m playwright install chromium
+    python tests/viewer/suite.py         # tests ../../xtweaks.user.js
+    python tests/viewer/suite.py path/to/other.user.js
+"""
+import asyncio, base64, json, os, re, sys, time, urllib.parse
+from pathlib import Path
+from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError
+
+BASE = Path(__file__).resolve().parent
+CACHE = BASE / '.cache'
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BASE.parent.parent / 'xtweaks.user.js'
+DELAY = 0.4                 # simulated download time per full-size photo
+PNG_ONLY = {'111_5'}        # photo 5 of the 20-photo post exists only as png
+R = []
+
+def check(name, ok, info=''):
+    R.append((name, bool(ok)))
+    print(('PASS ' if ok else 'FAIL ') + name + (('  [' + str(info) + ']') if info != '' else ''), flush=True)
+
+async def make_images(img):
+    """Draw the 20 test photos (jpg + png) with the browser's canvas: no image library needed."""
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
+        pg = await b.new_page()
+        files = await pg.evaluate("""() => {
+            const out = {};
+            for (let i = 0; i < 20; i++) {
+                const c = document.createElement('canvas');
+                c.width = 1600; c.height = (i % 3) ? 1200 : 2000;
+                const g = c.getContext('2d');
+                g.fillStyle = `hsl(${i * 18}, 60%, 55%)`; g.fillRect(0, 0, c.width, c.height);
+                g.fillStyle = '#fff'; g.font = '48px sans-serif'; g.fillText('photo ' + (i + 1), 40, 80);
+                out[`p${i + 1}.jpg`] = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+                out[`p${i + 1}.png`] = c.toDataURL('image/png').split(',')[1];
+            }
+            return out;
+        }""")
+        await b.close()
+    for name, data in files.items():
+        (img / name).write_bytes(base64.b64decode(data))
+
+def prepare():
+    """Test photos, drawn once into tests/viewer/.cache/img."""
+    img = CACHE / 'img'
+    img.mkdir(parents=True, exist_ok=True)
+    if not (img / 'p20.png').exists():
+        asyncio.run(make_images(img))
+    return img
+
+# runs before the userscript, at document start: stand-ins for the userscript manager.
+# ?cfg= is the viewer's stored settings, ?mods= the tweak switches, ?standalone: the standalone twOpenOriginalImage ran first
+SHIMS = r"""(() => {
+  const Q = new URLSearchParams(location.search);
+  window.__menu = [];
+  if (Q.get('cfg') && localStorage.getItem('gm:viewer') === null) localStorage.setItem('gm:viewer', Q.get('cfg'));
+  if (Q.get('mods') && localStorage.getItem('gm:modules') === null) localStorage.setItem('gm:modules', Q.get('mods'));
+  if (Q.has('standalone')) document.addEventListener('DOMContentLoaded', () => document.documentElement.append(Object.assign(document.createElement('b'), { id: 'twOpenOriginalImage_touched' })));
+  window.unsafeWindow = window;
+  window.GM_info = { script: { version: 'TEST' } };
+  window.GM_getValue = (k, d) => { const v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); };
+  window.GM_setValue = (k, v) => localStorage.setItem('gm:' + k, JSON.stringify(v));
+  window.GM_registerMenuCommand = (n, f) => window.__menu.push({ n, f });
+  window.GM_setClipboard = () => {};
+  window.GM_download = () => {};
+  window.GM_addStyle = (css) => {
+    const s = document.createElement('style');
+    s.textContent = css;
+    const add = () => (document.head || document.documentElement).append(s);
+    document.documentElement ? add() : document.addEventListener('DOMContentLoaded', add);
+  };
+})();"""
+
+OV = "[id$=_image_overlay_container]"; LD = "[id$=_image_overlay_loading]"; HD = "[id$=_image_overlay_header]"
+
+async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home', color_scheme='light'):
+    b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, locale=locale, color_scheme=color_scheme)
+    st = {'errs': [], 'reqs': [], 't0': time.time()}
+    async def x(r): await r.fulfill(path=BASE / fixture, content_type='text/html')
+    async def pbs(r):
+        u = r.request.url; m = re.search(r'/media/(\d+)_(\d+)', u); fm = re.search(r'format=(\w+)', u) or re.search(r'\.(jpg|png)', u)
+        key = f'{m.group(1)}_{m.group(2)}'; fm = fm.group(1) if fm else 'jpg'; orig = 'name=orig' in u
+        st['reqs'].append((time.time() - st['t0'], key, fm, orig))
+        if (key in PNG_ONLY and fm != 'png') or fm not in ('jpg', 'png'):
+            await r.fulfill(status=404, body=''); return
+        if orig: await asyncio.sleep(DELAY)
+        n = (int(m.group(2)) - 1) % 20 + 1
+        await r.fulfill(path=IMG / f'p{n}.{fm}', content_type='image/' + ('jpeg' if fm == 'jpg' else 'png'), headers={'access-control-allow-origin': '*'})
+    async def abs_(r): await r.fulfill(body='', content_type='application/javascript')  # entry script of the new client
+    await ctx.route('https://abs.twimg.com/**', abs_)
+    await ctx.route('https://x.com/**', x); await ctx.route('https://pbs.twimg.com/**', pbs)
+    await ctx.add_init_script(SHIMS)
+    await ctx.add_init_script('if (window === window.top) {\n' + SCRIPT.read_text(encoding='utf-8') + '\n}')  # @noframes
+    pg = await ctx.new_page()
+    pg.on('pageerror', lambda e: st['errs'].append(str(e)))
+    await pg.goto('https://x.com' + path + query); await pg.wait_for_timeout(1500)
+    return b, ctx, pg, st
+async def ev(pg,js): return await pg.evaluate(js)
+async def ready(pg,t=20000):
+    await pg.wait_for_function(f"()=>{{const l=document.querySelector('{LD}');return l&&getComputedStyle(l).display=='none'}}",timeout=t)
+async def status(pg): return (await ev(pg,"()=>document.querySelector('[class$=_status_overlay]').textContent")).strip()
+async def shown(pg, n, t=12000):
+    """Media ids of the photos in the viewer, in order (None: not loaded yet). Waits for n loaded ones; returns what is there on timeout."""
+    js = f"[...document.querySelectorAll('{OV} img.original-image')].map(i=>(i.src.match(/media\\/([^?.:]+)/)||[])[1])"
+    try:
+        await pg.wait_for_function(f"n=>{js}.filter(Boolean).length>=n", arg=n, timeout=t)
+    except PlaywrightTimeoutError:
+        pass
+    await pg.wait_for_timeout(400)
+    return await ev(pg, f"()=>{js}")
+async def viewer_open(pg):
+    return await ev(pg, f"()=>{{const c=document.querySelector('{OV}');return !!c&&getComputedStyle(c).display!='none'}}")
+async def viewer_post(pg):
+    """[post url, display name, user name] the open viewer works with."""
+    return await ev(pg, "()=>{const a=document.querySelector('a[class$=_close_overlay]');return a?[a.href,a.getAttribute('data-fullname'),a.getAttribute('data-username')]:null}")
+async def close_viewer(pg):
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+async def buttons(pg):
+    """[article id, sits in an action bar] for every post button."""
+    return await ev(pg, """()=>[...document.querySelectorAll('.twOpenOriginalImageButton')].map(c=>{const g=c.closest('[role=group]');
+        return [c.closest('article')?.id, !!g && !!g.querySelector('[data-engagement-action="reply"]')]}).sort()""")
+def ids(post, n): return [f'{post}_{i}' for i in range(1, n + 1)]
+def cfg_query(**options): return '?cfg=' + urllib.parse.quote(json.dumps(options))
+
+async def new_client(p):
+    """x's redesigned web client: no #react-root, data-testid or <time> (fixture_new.html)."""
+    new = {'fixture': 'fixture_new.html'}
+    photo = lambda path: f'a[href="{path}"]'
+    # ---- F: timeline ----
+    b,ctx,pg,st=await setup(p,**new)
+    st['reqs'].clear()
+    await pg.click(photo('/nasa/status/111/photo/2')); await pg.wait_for_timeout(400)
+    check('F1 new client: clicking a photo opens the viewer', await viewer_open(pg))
+    nav=await ev(pg,'__nav')
+    check('F2 new client: x does not also get the click', await viewer_open(pg) and nav==[], nav)
+    got=await shown(pg,20)
+    check('F3 new client: all 20 photos, though only 4 are on the page', got==ids('111',20), (len(got),got[:5]))
+    orig=[r[1] for r in st['reqs'] if r[3]]
+    check('F4 new client: clicked photo requested first', orig[:1]==['111_2'], orig[:3])
+    info=await viewer_post(pg)
+    check('F5 new client: viewer has the post url and author', info==['https://x.com/nasa/status/111','NASA Artemis','nasa'], info)
+    link=await ev(pg,f"()=>document.querySelector('{OV} a.image-link')?.href")
+    check('F6 new client: viewer photo links point to the post', link=='https://x.com/nasa/status/111/photo/1', link)
+    await close_viewer(pg)
+    await pg.click(photo('/carol/status/666/photo/1')); got=await shown(pg,6)
+    check('F7 new client: full list from tweet.media_entities2, video skipped', got==ids('666',6), got)
+    await close_viewer(pg)
+    await ev(pg,'()=>{__nav.length=0}')
+    await pg.click('#t555 img[src*="/media/"]'); await pg.wait_for_timeout(500)
+    nav=await ev(pg,'__nav')
+    check('F8 new client: video post is left to x', not await viewer_open(pg) and nav==['/vic/status/555'], nav)
+    await close_viewer(pg)
+    await ev(pg,'()=>{__nav.length=0}')
+    await pg.click(photo('/spacex/status/222/photo/1'),modifiers=['Control']); await pg.wait_for_timeout(500)
+    nav=await ev(pg,'__nav')
+    check('F9 new client: ctrl+click is left to x', not await viewer_open(pg) and '/spacex/status/222/photo/1' in nav, nav)
+    await close_viewer(pg)
+    await ev(pg,'()=>{__nav.length=0;__xhr.length=0}')
+    await pg.click(photo('/spacex/status/222/photo/1'),modifiers=['Shift']); await pg.wait_for_timeout(1500)
+    xhr,nav=await ev(pg,'[__xhr,__nav]')
+    check('F10 new client: shift+click downloads that photo in original size', len(xhr)==1 and '/media/222_1' in xhr[0] and 'name=orig' in xhr[0] and nav==[], (xhr,nav))
+    await pg.click(photo('/spacex/status/222/photo/1')); got=await shown(pg,1)
+    check('F11 new client: photo with its own alt text', got==['222_1'], got)
+    await close_viewer(pg)
+    await ev(pg,'()=>{scrollTo(0,0);__addPost()}'); await pg.wait_for_timeout(600)
+    await pg.click(photo('/late/status/1234/photo/2')); got=await shown(pg,2)
+    check('F12 new client: post rendered later works too', got==ids('1234',2), got)
+    check('F13 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- G: quote posts ----
+    b,ctx,pg,st=await setup(p,**new)
+    await pg.click(photo('/alice/status/333/photo/1')); got=await shown(pg,3)
+    check('G1 new client: quote post shows own photos, then quoted ones', got==['333_1','444_1','444_2'], got)
+    await b.close()
+    b,ctx,pg,st=await setup(p,**new)
+    st['reqs'].clear()
+    await pg.click(photo('/bob/status/444/photo/2')); got=await shown(pg,3)
+    orig=[r[1] for r in st['reqs'] if r[3]]; info=await viewer_post(pg)
+    check('G2 new client: quoted photo opens first, under the outer post', orig[:1]==['444_2'] and info==['https://x.com/alice/status/333','Alice','alice'], (orig[:2],info))
+    await close_viewer(pg)
+    await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
+    check('G3 new client: quote of a photo, outer post has none', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
+    nav=await ev(pg,'__nav')
+    check('G4 new client: quoted photo clicks do not reach x', got==['888_1'] and nav==[], nav)
+    check('G5 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- I: post button and keyboard shortcut ----
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True),**new)
+    await pg.wait_for_timeout(500)
+    got=await buttons(pg)
+    check('I1 new client: one button per photo post, in its action bar', got==[[a,True] for a in ['t1010','t111','t222','t333','t666','t777']], got)
+    if got:
+        await pg.click('#t666 .twOpenOriginalImageButton button')
+    shots=await shown(pg,6)
+    check('I2 new client: post button opens that post', shots==ids('666',6), shots)
+    await close_viewer(pg)
+    await ev(pg,"()=>document.querySelector('[data-href=\"/alice/status/333\"]').focus()")
+    await pg.keyboard.press('v'); shots=await shown(pg,3)
+    check('I3 new client: key v opens the focused post', shots==['333_1','444_1','444_2'], shots)
+    check('I4 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- J: opened post, light theme ----
+    b,ctx,pg,st=await setup(p,'?light=1',path='/spacex/status/222',**new)
+    await pg.keyboard.press('v'); got=await shown(pg,1); info=await viewer_post(pg)
+    check('J1 status page: key v opens the opened post', got==['222_1'] and info==['https://x.com/spacex/status/222','SpaceX','spacex'], (got,info))
+    bg=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');return h&&getComputedStyle(h).backgroundColor}}")
+    check('J2 status page: light mode bar is white', got==['222_1'] and bg=='rgb(255, 255, 255)', bg)
+    check('J3 status page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- P: key c copies the current photo ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await pg.click(photo('/nasa/status/111/photo/1')); await shown(pg,2)
+    await pg.keyboard.press('c')
+    try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
+    except PlaywrightTimeoutError: pass
+    lbl=await ev(pg,f"()=>document.querySelector('{HD} .help-copy')?.textContent")
+    clip=await ev(pg,"""async()=>{const it=(await navigator.clipboard.read())[0];if(!it||!it.types.includes('image/png'))return it?it.types:null;
+      const bmp=await createImageBitmap(await it.getType('image/png'));return [bmp.width,bmp.height]}""")
+    check('P1 new client: key c copies the current photo as png', clip==[1600,2000], clip)
+    check('P2 new client: bar shows [c]copied', lbl=='[c]copied', lbl)
+    check('P3 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,path='/dave/status/777',**new)
+    await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
+    check('J4 status page: post url when only the quote has photos', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
+    check('J5 status page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?edited=1',path='/dave/status/777',**new)
+    await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
+    check('J6 status page: post url of an edited post (timestamp links to /history)', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
+    check('J7 status page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- L: carousel, detection, x's theme and accent colour ----
+    b,ctx,pg,st=await setup(p,**new)
+    await pg.click(photo('/cara/status/1010/photo/7')); got=await shown(pg,20); s=await status(pg)
+    check('L1 carousel (photo inside its link, all 20 in a scroller): every photo in order', got==ids('1010',20), (len(got),got[:3]))
+    check('L2 carousel: opens on the clicked photo', s=='7 / 20', s)
+    bar=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');const c=getComputedStyle(h);return [c.backgroundColor,c.color]}}")
+    check('L3 dark mode bar uses x\'s black, not the old dim blue', bar==['rgb(0, 0, 0)','rgb(255, 255, 255)'], bar)
+    check('L4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?flat=1',**new)
+    await pg.click(photo('/cara/status/1010/photo/5')); got=await shown(pg,20); s=await status(pg)
+    check('L11 carousel items that are the photo links themselves: each photo once, in order', got==ids('1010',20) and s=='5 / 20', (s,got[:4]))
+    await b.close()
+    # carousel drag: the mouse scrolls the carousel like a page, a fling glides on, a click still opens the viewer
+    sc="document.querySelector('#t1010 .overflow-x-auto')"
+    pos=lambda pg: ev(pg,f"()=>Math.round({sc}.scrollLeft)")
+    async def drag(pg, dx, n=1, fling=False):
+        box=await pg.locator(f'#t1010 .overflow-x-auto > :nth-child({n})').bounding_box()
+        x0=box['x']+box['width']/2; y0=box['y']+box['height']/2
+        await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0+dx,y0,steps=12)
+        if not fling: await pg.wait_for_timeout(150)  # rest before letting go: no glide
+        await pg.mouse.up()
+        await pg.wait_for_timeout(1200)
+        return await pos(pg)
+    for q,name in [('','carousel'),('?snap=1&slides=1','group/slides carousel with scroll snap')]:
+        b,ctx,pg,st=await setup(p,q,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        got=await drag(pg,-300); nav=await ev(pg,'__nav')
+        check(f'L13 {name}: dragging left scrolls 1:1 and stays there, no viewer, x gets no click', abs(got-300)<=1 and not await viewer_open(pg) and nav==[], (got,nav))
+        got2=await drag(pg,-60,2)
+        check(f'L14 {name}: a short drag moves just that far, no snap to a photo', abs(got2-got-60)<=1, (got,got2))
+        got3=await drag(pg,20,2)
+        check(f'L15 {name}: a drag back stays where it is let go', abs(got2-20-got3)<=1, (got2,got3))
+        got4=await drag(pg,-100,2,fling=True)
+        check(f'L19 {name}: a fling glides on past the mouse', got4>got3+100+20, (got3,got4))
+        await pg.mouse.move(100,100)
+        await pg.click('#t1010 .overflow-x-auto > :nth-child(3)'); got=await shown(pg,20); s=await status(pg)
+        check(f'L16 {name}: a click after dragging still opens the viewer on that photo', got==ids('1010',20) and s=='3 / 20', s)
+        check(f'L17 {name}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+    # x's own layout: snap-center slides in a scroll-padding box, prev/next buttons that step from the geometry (x's carousel code)
+    async def active(pg):
+        return await ev(pg,f"()=>{{const s={sc},cs=getComputedStyle(s),r=s.getBoundingClientRect(),m=(r.left+parseFloat(cs.scrollPaddingLeft)+r.right-parseFloat(cs.scrollPaddingRight))/2;return [...s.children].map((c,i)=>{{const q=c.getBoundingClientRect();return [i+1,Math.round(q.left+q.width/2-m)]}}).sort((a,b)=>Math.abs(a[1])-Math.abs(b[1]))[0]}}")
+    async def arrow(pg, which):
+        await pg.click(f'#t1010 .x{which}'); await pg.wait_for_timeout(900)
+        return await active(pg)
+    b,ctx,pg,st=await setup(p,'?xsnap=1',**new)
+    await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+    got=await drag(pg,-300)
+    check("L21 x layout: x's scroll snap does not pull a drag back", abs(got-300)<=1, got)
+    a1=await active(pg); a2=await arrow(pg,'prev')
+    check("L22 x layout: x's back button after a drag centres the previous photo", a2[1]==0 and a2[0]<=a1[0], (a1,a2))
+    a3=await arrow(pg,'next')
+    check("L23 x layout: x's next button after that goes one photo forward", a3==[a2[0]+1,0], (a2,a3))
+    got=await drag(pg,80,a3[0]); a4=await active(pg)
+    check('L24 x layout: a short drag right stays where it is let go', a4[1]!=0, a4)
+    a5=await arrow(pg,'next')
+    check("L25 x layout: x's next button after that drag centres a photo", a5[1]==0, (a4,a5))
+    check('L26 x layout: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(CAROUSEL_DRAG=False),**new)
+    await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+    got=await drag(pg,-300)
+    check('L18 drag setting off: the mouse does not move the carousel', got==0 and not await viewer_open(pg), got)
+    await b.close()
+    b,ctx,pg,st=await setup(p,path='/i/keyboard_shortcuts',**new)
+    await pg.wait_for_timeout(800)
+    rows=await ev(pg,"()=>[...document.querySelectorAll('[role=dialog] li')].map(li=>[li.firstElementChild.textContent,li.querySelector('kbd').textContent])")
+    check('L19 shortcut help on the new layout lists the v key once, as the last row', rows[-1]==['display original images (twopenoriginalimage)','V'] and sum(r[1]=='V' for r in rows)==1 and len(rows)==4, rows)
+    check('L20 shortcut help: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?noappver=1',**new)
+    await pg.click(photo('/nasa/status/111/photo/1')); got=await shown(pg,20)
+    check('L5 new client found by its entry script alone (no data-app-version)', got==ids('111',20), len(got))
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?notheme=1',path='/spacex/status/222',**new)
+    await pg.keyboard.press('v'); got=await shown(pg,1)
+    bg=await ev(pg,f"()=>getComputedStyle(document.querySelector('{HD}')).backgroundColor")
+    check('L6 no data-theme on <html>: falls back to the page colour (light)', got==['222_1'] and bg=='rgb(255, 255, 255)', bg)
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&accent=purple500',**new)
+    btn='#t222 .twOpenOriginalImageButton button'
+    c0=await ev(pg,f"()=>getComputedStyle(document.querySelector('{btn}')).color")
+    await pg.hover(btn); await pg.wait_for_timeout(400)
+    c1=await ev(pg,f"()=>getComputedStyle(document.querySelector('{btn}')).color")
+    check('L7 post button: x\'s secondary text colour (dark)', c0=='rgb(113, 118, 123)', c0)
+    check('L8 post button hover: x\'s accent colour', c1=='rgb(120, 86, 255)', c1)
+    check('L9 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    for q,scheme,want in [('?light=1','dark','light'),('','light','dark')]:
+        b,ctx,pg,st=await setup(p,q,color_scheme=scheme,**new)
+        await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(300)
+        got=await ev(pg,"()=>document.querySelector('.xt-panel').classList.contains('xt-dark')?'dark':'light'")
+        check(f'L10 settings theme follows x ({want}), not the system ({scheme})', got==want, got)
+        await b.close()
+
+    # x declares a dark page scheme: the settings frame must stay see-through (no opaque sheet over the page)
+    b,ctx,pg,st=await setup(p,'',color_scheme='dark',**new)
+    await ev(pg,"()=>{document.head.insertAdjacentHTML('beforeend','<meta name=color-scheme content=\"light dark\">');document.documentElement.style.colorScheme='dark'}")
+    async def pixel():
+        shot=base64.b64encode(await pg.screenshot(clip={'x':2,'y':2,'width':4,'height':4})).decode()
+        return await pg.evaluate("async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const c=document.createElement('canvas');c.width=c.height=4;const g=c.getContext('2d');g.drawImage(i,0,0);return [...g.getImageData(1,1,1,1).data].slice(0,3)}",shot)
+    px0=await pixel()
+    await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
+    px1=await pixel()
+    check("L27 settings over a dark-scheme page: the page shows through x's modal mask", all(abs(b1-round(b0*0.6+m*0.4))<=3 for b0,b1,m in zip(px0,px1,(91,112,131))), (px0,px1))
+    await b.close()
+
+    # ---- M: shortcuts while typing, quick close and reopen ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ev(pg,"()=>{const i=document.createElement('input');i.type='search';i.id='q';document.body.prepend(i);i.focus()}")
+    await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
+    val=await ev(pg,"()=>document.getElementById('q').value")
+    check('M1 key v in a search box types a v, no viewer', not await viewer_open(pg) and val=='v', val)
+    await ev(pg,"()=>{document.getElementById('q').remove();document.querySelector('[data-href=\"/alice/status/333\"]').focus()}")
+    await pg.keyboard.press('Control+v'); await pg.wait_for_timeout(600)
+    check('M2 ctrl+v is left to the browser', not await viewer_open(pg))
+    await pg.click(photo('/nasa/status/111/photo/1')); await pg.wait_for_timeout(150); await close_viewer(pg)
+    await pg.click(photo('/spacex/status/222/photo/1')); got=await shown(pg,1); await pg.wait_for_timeout(3500)
+    s=await status(pg)
+    sz=await ev(pg,f"()=>[...document.querySelectorAll('{HD} .help-item')].map(e=>e.textContent).find(t=>t.startsWith('[s]'))")
+    check('M3 photos of a viewer closed early do not disturb the next one', got==['222_1'] and s=='1 / 1' and sz=='[s]size:fit-window', (got,s,sz))
+    check('M4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- N: fallback for a page layout the script doesn't know ----
+    b,ctx,pg,st=await setup(p,'?nohooks=1',**new)
+    await pg.click(photo('/nasa/status/111/photo/3')); got=await shown(pg,20); s=await status(pg); nav=await ev(pg,'__nav')
+    check('N1 unknown layout: photo click still opens the viewer on that photo', got==ids('111',20) and s=='3 / 20' and nav==[], (len(got),s,nav))
+    await close_viewer(pg)
+    await pg.click(photo('/nasa/status/111/photo/2'),modifiers=['Control']); await pg.wait_for_timeout(500)
+    nav=await ev(pg,'__nav')
+    check('N3 unknown layout: ctrl+click is left to x', not await viewer_open(pg) and '/nasa/status/111/photo/2' in nav, nav)
+    check('N4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?nohooks=1&nosyn=1',**new)
+    await pg.click(photo('/nasa/status/111/photo/3')); await pg.wait_for_timeout(1200)
+    check('N2 unknown layout, no photo list: the click goes to x as before', not await viewer_open(pg) and pg.url.endswith('/nasa/status/111/photo/3'), pg.url)
+    await b.close()
+
+async def main():
+  async with async_playwright() as p:
+    # ---- A: 20-photo post, dark ----
+    b,ctx,pg,st=await setup(p)
+    st['reqs'].clear(); st['t0']=time.time()
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); await pg.wait_for_timeout(300)
+    v=await ev(pg,f"()=>{{const c=document.querySelector('{OV}'),l=document.querySelector('{LD}');return [getComputedStyle(c).display,getComputedStyle(l).display,l.innerText.trim()]}}")
+    check('A1 viewer visible right after click', v[0]=='block', v[0])
+    check('A2 spinner with progress text', v[1]=='block' and '0 / 20' in v[2], v[2])
+    await ready(pg); t=time.time()-st['t0']
+    check('A3 first photo shown fast (0.4s per photo; all-at-once took ~8s)', t<2.0, '%.2fs'%t)
+    await pg.wait_for_timeout(6000)
+    imgs=await ev(pg,f"()=>[...document.querySelectorAll('{OV} img.original-image')].map(i=>i.naturalWidth>0)")
+    check('A4 all 20 photos loaded', len(imgs)==20 and all(imgs), sum(imgs))
+    orig=[r for r in st['reqs'] if r[3]]
+    check('A5 clicked photo requested first and alone', orig and orig[0][1]=='111_1' and (len(orig)<2 or orig[1][0]-orig[0][0]>0.3), [o[1] for o in orig[:4]])
+    dl=await ev(pg,f"()=>{{const a=[...document.querySelectorAll('{OV} .download-link')];return [a.length,a[4]&&a[4].href,a[4]&&a[4].download,a[0]&&a[0].href]}}")
+    check('A6 png-only photo: download link switched to png', dl[1] and 'format=png' in dl[1] and dl[2].endswith('.png'), dl[2])
+    check('A7 normal photo: download link stays jpg orig', dl[3] and 'format=jpg' in dl[3] and 'name=orig' in dl[3])
+    hdr=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');return [h.innerText, h.getBoundingClientRect().height]}}")
+    check('A8 bar: old compact style, 26px', hdr[1]==26, hdr[1])
+    check('A9 bar text all lowercase', hdr[0]==hdr[0].lower() and '[j]next' in hdr[0] and 'close [esc]' in hdr[0], hdr[0].replace('\n',' | '))
+    fonts=await ev(pg,f"()=>[...new Set(['{HD} .help-item','[class$=_status_overlay]','[class$=_close_overlay]','[class$=_loading_text]','{OV} .download-link'].map(s=>{{const e=document.querySelector(s);return e?getComputedStyle(e).fontFamily.split(',')[0].trim():'missing'}}))]")
+    check('A10 one font (Chirp) across bar/loading/download buttons', fonts==['TwitterChirp'], fonts)
+    # keys
+    await pg.keyboard.press('j'); await pg.wait_for_timeout(700); s1=await status(pg)
+    await pg.keyboard.press('j'); await pg.wait_for_timeout(700); s2=await status(pg)
+    await pg.keyboard.press('k'); await pg.wait_for_timeout(700); s3=await status(pg)
+    check('A11 keys j/j/k navigate 2,3,2', (s1,s2,s3)==('2 / 20','3 / 20','2 / 20'), (s1,s2,s3))
+    size0=await ev(pg,"()=>document.querySelector('.help-item:nth-child(5)')?.textContent")
+    await pg.keyboard.press('s'); await pg.wait_for_timeout(400)
+    size1=await ev(pg,f"()=>[...document.querySelectorAll('{HD} .help-item')].map(e=>e.textContent).find(t=>t.startsWith('[s]'))")
+    check('A12 key s changes size mode (lowercase)', size1 and size1!=size0 and size1==size1.lower(), size1)
+    await pg.keyboard.press('b'); await pg.wait_for_timeout(400)
+    bg=await ev(pg,f"()=>[...document.querySelectorAll('{HD} .help-item')].map(e=>e.textContent).find(t=>t.startsWith('[b]'))")
+    check('A13 key b toggles background', bg=='[b]bgcolor:white', bg)
+    await pg.keyboard.press('s'); await pg.keyboard.press('s'); await pg.keyboard.press('s'); await pg.keyboard.press('b'); await pg.wait_for_timeout(500)
+    # wheel
+    y0=await ev(pg,'scrollY')
+    await pg.mouse.move(640,12)
+    for _ in range(5): await pg.mouse.wheel(0,400)
+    await pg.wait_for_timeout(300)
+    check('A14 wheel on top bar does not scroll X', await ev(pg,'scrollY')==y0)
+    await pg.mouse.move(1200,500)
+    for _ in range(80): await pg.mouse.wheel(0,700)
+    await pg.wait_for_timeout(700)
+    bot=await ev(pg,f"()=>{{const c=document.querySelector('{OV}');return c.scrollTop+c.clientHeight>=c.scrollHeight-2}}")
+    check('A15 viewer scrolls to the last photo', bot)
+    check('A16 scrolling past the end does not scroll X', await ev(pg,'scrollY')==y0)
+    for _ in range(80): await pg.mouse.wheel(0,-700)
+    await pg.wait_for_timeout(700)
+    check('A17 scrolling above the first photo does not scroll X', await ev(pg,'scrollY')==y0)
+    # ZIP
+    await pg.keyboard.press('z'); await pg.wait_for_timeout(2500)
+    xhr=await ev(pg,"()=>__xhr.filter(u=>u.includes('pbs.twimg.com'))")
+    p5=[u for u in xhr if '111_5' in u]
+    check('A18 ZIP requests all 20 photos', len(set(re.sub(r'\?.*','',u) for u in xhr))==20, len(xhr))
+    check('A19 ZIP uses the working format for the png-only photo', p5 and all('format=png' in u for u in p5), p5[:1])
+    # duplicate click while open + esc
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(400)
+    closed=await ev(pg,f"()=>[getComputedStyle(document.querySelector('{OV}')).display, getComputedStyle(document.querySelector('{HD}')).display, document.documentElement.style.overflowY]")
+    check('A20 esc closes viewer and restores page scrolling', closed[0]=='none' and closed[1]=='none' and closed[2] in ('','auto','visible'), closed)
+    check('A21 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- B: single photo, light mode ----
+    b,ctx,pg,st=await setup(p,'?light=1')
+    await pg.evaluate('scrollTo(0,300)'); await pg.wait_for_timeout(200)
+    await pg.click('[id="222"] a[href$="/photo/1"] img'); await ready(pg); await pg.wait_for_timeout(300)
+    hl=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');return [getComputedStyle(h).backgroundColor,h.innerText]}}")
+    check('B1 light mode bar is white', hl[0]=='rgb(255, 255, 255)', hl[0])
+    check('B2 1-photo post: no next/previous items', '[j]' not in hl[1], hl[1].replace('\n',' | '))
+    y0=await ev(pg,'scrollY')
+    for pos in [(1200,650),(640,12),(100,400),(640,700)]:
+        await pg.mouse.move(*pos)
+        for _ in range(6): await pg.mouse.wheel(0,500)
+        for _ in range(6): await pg.mouse.wheel(0,-500)
+    await pg.wait_for_timeout(400)
+    check('B3 1-photo post: wheel anywhere never scrolls X', await ev(pg,'scrollY')==y0, y0)
+    check('B4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- C: new-tab mode (overlay off); window.open backed by a same-page frame so requests are routed ----
+    cfg=urllib.parse.quote(json.dumps({'DISPLAY_OVERLAY':False}))
+    b,ctx,pg,st=await setup(p,'?iframeopen=1&cfg='+cfg)
+    await pg.click('[id="111"] a[href$="/photo/2"] img'); await pg.wait_for_timeout(2500)
+    f=[f for f in pg.frames if f!=pg.main_frame][-1]
+    c=await f.evaluate("()=>[...document.querySelectorAll('img.original-image')].map(i=>[i.naturalWidth,i.src.split('/').pop()])")
+    check('C1 new-tab mode shows the clicked photo in original size', len(c)==1 and c[0][0]==1600 and '111_2' in c[1-1][1] and 'name=orig' in c[0][1], c)
+    check('C2 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- D: Japanese UI ----
+    b,ctx,pg,st=await setup(p,'',locale='ja-JP')
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg); await pg.wait_for_timeout(300)
+    jt=await ev(pg,f"()=>document.querySelector('{HD}').innerText")
+    check('D1 Japanese UI opens viewer', '1 / 20' in jt, jt.replace('\n',' | ')[:80])
+    check('D2 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- E: settings in the shared xtweaks panel ----
+    b,ctx,pg,st=await setup(p)
+    menu=await ev(pg,"()=>__menu.map(m=>m.n)")
+    check('E1 menu entry lowercase', menu==['settings'], menu)
+    await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(300)
+    r=await ev(pg,"""()=>{const sec=document.querySelector('[data-key=viewer]').closest('section');
+      const keys=[...sec.querySelectorAll('[data-key^="viewer."]')].map(e=>e.dataset.key.slice(7));
+      const txt=sec.innerText+[...sec.querySelectorAll('option')].map(o=>o.textContent).join('')+[...sec.querySelectorAll('[placeholder]')].map(e=>e.placeholder).join('');
+      return {on:sec.querySelector('[data-key=viewer]').checked, keys, lower:txt===txt.toLowerCase(), font:getComputedStyle(sec).fontFamily.split(',')[0]}}""")
+    check('E2 settings: the viewer has its switch (on) and 13 fields', r['on'] and len(r['keys'])==13 and 'OPERATION' not in r['keys'], r['keys'])
+    check('E3 settings: all viewer text lowercase', r['lower'])
+    check('E4 settings: Chirp font', r['font']=='TwitterChirp', r['font'])
+    r=await ev(pg,"""()=>{const k=n=>document.querySelector(`[data-key="viewer.${n}"]`),b=k('DISPLAY_ORIGINAL_BUTTONS'),t=k('BUTTON_TEXT'),was=t.disabled;
+      b.checked=true;b.dispatchEvent(new Event('change',{bubbles:true}));return [was,t.disabled]}""")
+    check('E5 settings: the button label is only editable while post buttons are on', r==[True,False], r)
+    await ev(pg,"""()=>{const t=document.querySelector('[data-key="viewer.BUTTON_TEXT"]');t.value='  original  ';
+      [...document.querySelectorAll('.xt-panel button')].find(e=>e.textContent=='save').click()}""")
+    await pg.wait_for_timeout(200)
+    stored=await ev(pg,"()=>JSON.parse(localStorage.getItem('gm:viewer'))")
+    msg=await ev(pg,"()=>document.querySelector('.xt-toast')?.textContent")
+    check('E6 settings: saved under the old keys, label trimmed, reload asked for', stored.get('DISPLAY_ORIGINAL_BUTTONS') is True and stored.get('BUTTON_TEXT')=='original' and msg=='Reload x to apply the changes', (stored.get('BUTTON_TEXT'),msg))
+    await pg.reload(); await pg.wait_for_timeout(1500)
+    got=await ev(pg,"()=>[...document.querySelectorAll('.twOpenOriginalImageButton')].map(e=>e.textContent.trim())")
+    check('E7 after reloading x, the saved settings apply (post buttons with the label)', got and all(t=='original' for t in got), got)
+    check('E8 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- X: xtweaks module: switched off, standalone running too ----
+    for q,name in [('?mods='+urllib.parse.quote(json.dumps({'viewer':False})),'X1 viewer switched off'),('?standalone=1','X2 the standalone twOpenOriginalImage running too')]:
+        b,ctx,pg,st=await setup(p,q)
+        # (a click on a photo would follow the link to a fresh page, so: the v key)
+        r=await ev(pg,"()=>[document.querySelectorAll('#twOpenOriginalImage_touched').length, document.querySelectorAll('.twOpenOriginalImage_touched,.twOpenOriginalImageButton').length]")
+        await pg.keyboard.press('v'); await pg.wait_for_timeout(800)
+        check(f'{name}: the module leaves the page alone', not await viewer_open(pg) and r==[1 if 'standalone' in q else 0,0] and not st['errs'], (r,st['errs'][:1]))
+        await b.close()
+
+    # ---- K: opening on a later photo jumps straight to it ----
+    b,ctx,pg,st=await setup(p)
+    await ev(pg,f"""()=>{{window.__pos=[];const tick=()=>{{const o=document.querySelector('{OV}'),ic=o&&o.querySelector('[class$=_image_overlay_image_container]'),s=o&&o.querySelector('.image-link-container.start');
+      if(o&&s&&getComputedStyle(o).display!='none'&&getComputedStyle(ic).visibility=='visible')__pos.push(Math.round(s.getBoundingClientRect().top));
+      if(!window.__stop)requestAnimationFrame(tick)}};requestAnimationFrame(tick)}}""")
+    await pg.click('[id="111"] a[href$="/photo/4"] img'); await ready(pg); await pg.wait_for_timeout(1500)
+    pos=await ev(pg,'()=>{window.__stop=1;return __pos}'); s=await status(pg)
+    check('K1 viewer opens on photo 4 of 20', s=='4 / 20', s)
+    check('K2 photo 4 is in place from the first frame on (no scrolling through other photos)', pos and 0<=pos[-1]<=60 and max(pos)-min(pos)<=2, (len(pos),sorted(set(pos))[:8]))
+    check('K3 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- O: key c copies the current photo as png ----
+    b,ctx,pg,st=await setup(p)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg); await pg.wait_for_timeout(300)
+    await pg.keyboard.press('j'); await pg.wait_for_timeout(700)
+    await pg.keyboard.press('c')
+    try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
+    except PlaywrightTimeoutError: pass
+    lbl=await ev(pg,f"()=>document.querySelector('{HD} .help-copy')?.textContent")
+    clip=await ev(pg,"""async()=>{const it=(await navigator.clipboard.read())[0];if(!it||!it.types.includes('image/png'))return it?it.types:null;
+      const bmp=await createImageBitmap(await it.getType('image/png'));const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const g=c.getContext('2d');g.drawImage(bmp,0,0);
+      return [bmp.width,bmp.height,[...g.getImageData(5,5,1,1).data].slice(0,3)]}""")
+    check('O1 key c copies the current photo (2 of 20) as png', clip and clip[0]==1600 and clip[1]==1200, clip)
+    col=await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');return e&&getComputedStyle(e).color}}")
+    check('O2 bar shows [c]copied in the accent colour', lbl=='[c]copied' and col=='rgb(29, 155, 240)', (lbl,col))
+    await pg.wait_for_timeout(1800)
+    lbl=await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');return e&&[e.textContent,getComputedStyle(e).color]}}")
+    hcol=await ev(pg,f"()=>getComputedStyle(document.querySelector('{HD}')).color")
+    check('O3 bar label goes back to [c]copy in the bar colour', lbl==['[c]copy',hcol], (lbl,hcol))
+    await ev(pg,"()=>navigator.clipboard.writeText('keep')")
+    await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(800)
+    txt=await ev(pg,"async()=>{try{return await navigator.clipboard.readText()}catch(e){return String(e)}}")
+    check('O4 ctrl+c is left to the browser (no photo copied)', txt=='keep', txt)
+    check('O5 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- F to J: x's redesigned web client ----
+    await new_client(p)
+  n=sum(ok for _,ok in R); print(f'\n{n}/{len(R)} passed')
+  return n==len(R)
+
+if __name__ == '__main__':
+    IMG = prepare()
+    print('testing', SCRIPT.name, re.search(r'@version\s+(\S+)', SCRIPT.read_text(encoding='utf-8')).group(1))
+    sys.exit(0 if asyncio.run(main()) else 1)
