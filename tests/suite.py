@@ -1,0 +1,316 @@
+"""Release checks for xtweaks.
+
+Runs the userscript in headless Chromium on simulated x.com pages for the old layout (fixture.html) and the
+x-web layout (fixture_new.html). The userscript manager's GM_* functions and the clipboard are stand-ins that
+record what the script writes; no real x traffic. Build first: node build.js
+
+    pip install -r tests/requirements.txt && python -m playwright install chromium
+    python tests/suite.py                # tests ../xtweaks.user.js
+    python tests/suite.py path/to/other.user.js
+"""
+import asyncio, json, os, sys, urllib.parse
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+BASE = Path(__file__).resolve().parent
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BASE.parent / 'xtweaks.user.js'
+R = []
+
+def check(name, ok, info=''):
+    R.append((name, bool(ok)))
+    print(('PASS ' if ok else 'FAIL ') + name + (('  [' + str(info) + ']') if info != '' else ''), flush=True)
+
+def fx(user, id, extra='', domain='fixupx.com'): return f'https://{domain}/{user}/status/{id}{extra}'
+
+# runs before the userscript, at document start: stand-ins for the userscript manager and the clipboard
+SHIMS = r"""(() => {
+  const Q = new URLSearchParams(location.search);
+  window.__clip = []; window.__menu = []; window.__opened = 0;
+  if (Q.get('cfg') && localStorage.getItem('gm:embed') === null) localStorage.setItem('gm:embed', Q.get('cfg'));
+  if (Q.get('mods') && localStorage.getItem('gm:modules') === null) localStorage.setItem('gm:modules', Q.get('mods'));
+  if (Q.has('xembed')) window.xembedLoaded = true;  // the standalone xembed ran first
+  window.GM_info = { script: { version: 'TEST' } };
+  window.unsafeWindow = window;
+  window.GM_getValue = (k, d) => { const v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); };
+  window.GM_setValue = (k, v) => localStorage.setItem('gm:' + k, JSON.stringify(v));
+  window.GM_registerMenuCommand = (name, fn) => window.__menu.push({ name, fn });
+  window.GM_setClipboard = (text) => window.__clip.push(['gm', text]);
+  window.GM_addStyle = (css) => {
+    const s = document.createElement('style');
+    s.textContent = css;
+    const add = () => (document.head || document.documentElement).append(s);
+    document.documentElement ? add() : document.addEventListener('DOMContentLoaded', add);
+  };
+  navigator.clipboard.writeText = (text) => { window.__clip.push(['x', text]); return Promise.resolve(); };
+  document.addEventListener('13c37:settings-open', () => window.__opened++);
+})();"""
+
+def cfg(**kw): return '?cfg=' + urllib.parse.quote(json.dumps(kw))
+
+async def setup(p, layout='old', path='/home', query='', copies=1):
+    b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 900})
+    st = {'errs': []}
+    html = (BASE / ('fixture.html' if layout == 'old' else 'fixture_new.html')).read_text(encoding='utf-8')
+    async def x(r): await r.fulfill(body=html, content_type='text/html')
+    await ctx.route('https://x.com/**', x)
+    await ctx.add_init_script(SHIMS)
+    for _ in range(copies):
+        await ctx.add_init_script(path=SCRIPT)
+    pg = await ctx.new_page()
+    pg.on('pageerror', lambda e: st['errs'].append(str(e)))
+    await goto(pg, 'https://x.com' + path + query)
+    return b, pg, st
+
+async def goto(pg, url):
+    await pg.goto(url)
+    await pg.wait_for_function('window.__ready === true')
+    await pg.wait_for_timeout(200)
+
+async def ev(pg, js, arg=None): return await pg.evaluate(js, arg)
+async def clip(pg): return await ev(pg, 'window.__clip.splice(0)')
+async def xtoast(pg): return await ev(pg, 'window.__xtoast')
+async def toast(pg): return await ev(pg, "() => document.querySelector('.xt-toast')?.textContent ?? null")
+async def menu_open(pg): return await ev(pg, "() => !!document.querySelector('[role=menu]')")
+
+SHARE = {'old': 'button[aria-label="Share post"]', 'new': '[data-engagement-action="share"]'}
+
+async def share(pg, layout, scope):
+    await pg.click(f'{scope} {SHARE[layout]}')
+    await pg.wait_for_timeout(150)
+
+async def item_text(pg):
+    return await ev(pg, "() => document.querySelector('[role=menuitem][data-xt-embed]')?.textContent.trim() ?? null")
+
+async def buttons(pg):
+    """[post id, label, sits right after the share button's slot, icon size, hit area, colour]"""
+    return await ev(pg, """() => [...document.querySelectorAll('.xt-embed-btn')].map((b) => {
+        const prev = b.previousElementSibling;
+        const share = prev && (prev.matches('[data-engagement-action=share], [aria-label="Share post"]') ? prev
+          : prev.querySelector('[data-engagement-action=share], [aria-label="Share post"]'));
+        return [b.closest('article')?.id.slice(1) ?? 'viewer', b.title, !!share,
+                Math.round(b.querySelector('svg').getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height),
+                getComputedStyle(b).color];
+    })""")
+
+# ── layouts ──────────────────────────────────────────────────────────────────
+async def layout_checks(p, layout):
+    T = 'N' if layout == 'new' else 'O'
+    b, pg, st = await setup(p, layout)
+    await share(pg, layout, '#t1001')
+    got = await item_text(pg)
+    check(f'{T}1 share menu: copy link is relabelled', got == 'Copy embed link', got)
+    await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check(f"{T}2 share menu: copies the embed link instead of x's, x's own handler doesn't run",
+          got == [['gm', fx('nasa', '1001')]] and await xtoast(pg) == 0, got)
+    check(f'{T}3 share menu: closed after copying', not await menu_open(pg))
+    got = await toast(pg)
+    check(f'{T}4 toast names the domain', got == 'Copied fixupx.com link', got)
+
+    await share(pg, layout, '#t1002')
+    await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check(f'{T}5 a post with a quote copies the outer post', got == [['gm', fx('alice', '1002')]], got)
+
+    await share(pg, layout, '#t1001')
+    await pg.focus('[role=menuitem][data-xt-embed]'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check(f'{T}6 share menu: enter on the item copies', got == [['gm', fx('nasa', '1001')]] and not await menu_open(pg), got)
+
+    focus = '#t1001' if layout == 'old' else '[data-href="/nasa/status/1001"]'
+    await pg.focus(focus); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check(f'{T}7 ctrl+c on a focused post copies its embed link', got == [['gm', fx('nasa', '1001')]], got)
+    quote = '#t1002 [role=link]' if layout == 'old' else '[data-href="/bob/status/1003"]'
+    await pg.focus(quote); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check(f'{T}8 ctrl+c on a focused quote copies the outer post', got == [['gm', fx('alice', '1002')]], got)
+    await ev(pg, "() => getSelection().selectAllChildren(document.querySelector('#t1001 [data-testid=tweetText], #t1001 p'))")
+    await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check(f'{T}9 ctrl+c with text selected is left alone', got == [], got)
+    await ev(pg, '() => getSelection().removeAllRanges()')
+
+    got = await ev(pg, "() => document.querySelectorAll('.xt-embed-btn').length")
+    check(f'{T}10 no copy button by default', got == 0, got)
+    check(f'{T}11 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # x's own copy link in a language the script can't read: the clipboard fallback rewrites it
+    b, pg, st = await setup(p, layout, query='?lang=fi')
+    await share(pg, layout, '#t1001')
+    found = await item_text(pg)
+    await pg.click('#copy'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check(f"{T}12 unknown menu: x's copy link still ends up as the embed link, without its tracking parameters",
+          found is None and got == [['x', fx('nasa', '1001')]], (found, got))
+    check(f'{T}13 unknown menu: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    b, pg, st = await setup(p, layout, query=cfg(button=True))
+    await pg.wait_for_timeout(400)  # the button's colour transition
+    got = await buttons(pg)
+    size, box, colour = (22, 38, 'rgb(113, 118, 123)') if layout == 'new' else (20, 36, 'rgb(83, 100, 113)')
+    want = [[i, 'Copy embed link', True, size, box, colour] for i in ('1001', '1002', '1004')[:3 if layout == 'new' else 2]]
+    check(f"{T}14 button: one per post, right after share, none on quotes, x's icon size and colour", got == want, got)
+    await pg.click('#t1002 .xt-embed-btn'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    state = await ev(pg, "() => document.querySelector('#t1002 .xt-embed-btn').dataset.state")
+    check(f'{T}15 button: copies and shows done', got == [['gm', fx('alice', '1002')]] and state == 'done', (got, state))
+    await pg.wait_for_timeout(2200)
+    state = await ev(pg, "() => document.querySelector('#t1002 .xt-embed-btn').dataset.state")
+    check(f'{T}16 button: back to idle after 2 s', state == 'idle', state)
+    check(f'{T}17 button: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    b, pg, st = await setup(p, layout, query=cfg(shareMenu=False, ctrlC=False, toast=False))
+    await share(pg, layout, '#t1001')
+    found = await item_text(pg)
+    await pg.click('#copy'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    await pg.focus(focus); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got += await clip(pg)
+    want = 'https://x.com/nasa/status/1001' + ('?s=20' if layout == 'old' else '?s=46&t=abc')
+    check(f"{T}18 share menu and ctrl+c off: x's copy link works as before", found is None and got == [['x', want]] and await xtoast(pg) == 1, (found, got))
+    check(f'{T}19 toast off: no toast', await toast(pg) is None)
+    await b.close()
+
+async def viewer(p):
+    for query, extra, tag in (('', '/photo/2', 'V1 photo viewer: copies the post with /photo/2'),
+                              (cfg(photo=False), '', 'V2 photo viewer, photo number off: the post without /photo/n')):
+        b, pg, st = await setup(p, 'new', '/nasa/status/1001/photo/2', query)
+        await share(pg, 'new', '[role=dialog]')
+        await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
+        got = await clip(pg)
+        check(tag, got == [['gm', fx('nasa', '1001', extra)]], got)
+        if not query:
+            await pg.focus('[role=dialog] [data-engagement-action=like] button'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+            got = await clip(pg)
+            check('V3 photo viewer: ctrl+c copies the photo link', got == [['gm', fx('nasa', '1001', '/photo/2')]], got)
+            check('V4 photo viewer: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
+async def domains(p):
+    cases = ((cfg(domain='vxtwitter.com'), 'vxtwitter.com', 'D1 preset domain'),
+             (cfg(domain='custom', custom='g.fixupx.com'), 'g.fixupx.com', 'D2 custom domain'),
+             (cfg(domain='custom', custom='not a host'), 'fixupx.com', 'D3 an invalid custom domain falls back to fixupx.com'),
+             (cfg(domain='retired.example'), 'fixupx.com', 'D4 a saved preset that was taken out of the list falls back to fixupx.com'))
+    for query, domain, tag in cases:
+        b, pg, st = await setup(p, 'old', query=query)
+        await pg.focus('#t1001'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        check(tag, got == [['gm', fx('nasa', '1001', domain=domain)]], got)
+        await b.close()
+
+# ── settings ─────────────────────────────────────────────────────────────────
+async def settings(p):
+    b, pg, st = await setup(p, 'new')
+    panel = """() => { const o = document.querySelector('.xt-overlay'); if (!o) return null;
+        const v = Object.fromEntries([...o.querySelectorAll('[data-key^=embed]')].map((i) => [i.dataset.key.replace(/^embed\\.?/, '') || 'on', i.type === 'checkbox' ? i.checked : i.value]));
+        return { ...v, dark: o.firstElementChild.classList.contains('xt-dark'), version: o.querySelector('header span').textContent,
+                 scheme: getComputedStyle(o.firstElementChild).colorScheme }; }"""
+    async def open_panel():
+        await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+        return await ev(pg, panel)
+    names = await ev(pg, '() => window.__menu.map((m) => m.name)')
+    check('S1 settings: one menu command, "settings"', names == ['settings'], names)
+    got = await open_panel()
+    defaults = {'domain': 'fixupx.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'ctrlC': True, 'toast': True}
+    check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
+    check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
+    got = await ev(pg, """() => { const r = document.querySelector('.xt-panel').getBoundingClientRect(), h = document.querySelector('.xt-panel header').getBoundingClientRect();
+        return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2,
+                 header: h.height > 30 && h.top >= r.top, custom: document.querySelector('.xt-overlay input[type=text]').disabled }; }""")
+    check("S14 settings: centred with its header, page styles for [role=dialog] don't leak in; custom domain off until picked", got == {'centred': True, 'header': True, 'custom': True}, got)
+    check('S4 settings: announces itself on the shared 13c37:settings-open event', await ev(pg, 'window.__opened') == 1)
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(50)
+    check('S5 settings: esc closes', await ev(pg, panel) is None)
+    await open_panel()
+    await ev(pg, "() => document.dispatchEvent(new CustomEvent('13c37:settings-open'))")
+    check("S6 settings: another script's panel closes this one", await ev(pg, panel) is None)
+    await open_panel()
+    await pg.select_option('.xt-overlay select', 'custom')
+    check('S15 settings: picking custom enables the custom domain', await ev(pg, "() => !document.querySelector('.xt-overlay input[type=text]').disabled"))
+    await pg.fill('.xt-overlay input[type=text]', ' https://D.FixupX.com/foo ')
+    await pg.click('.xt-overlay .xt-row:has-text("copy button") input')
+    await pg.click('.xt-overlay .xt-primary'); await pg.wait_for_timeout(100)
+    stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")
+    saved = {**defaults, 'domain': 'custom', 'custom': 'd.fixupx.com', 'button': True}
+    check('S7 settings: save cleans the custom domain, stores and closes', stored == saved and await ev(pg, panel) is None, stored)
+    got = await ev(pg, "() => document.querySelectorAll('.xt-embed-btn').length")
+    check('S8 settings: the copy button appears right after saving', got == 3, got)
+    await pg.click('#t1001 .xt-embed-btn'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check('S9 settings: the new domain is used', got == [['gm', fx('nasa', '1001', domain='d.fixupx.com')]], got)
+    await goto(pg, 'https://x.com/home')
+    got = await open_panel()
+    check('S10 settings: kept after a reload', got and {k: got[k] for k in saved} == saved, got)
+    await pg.click('.xt-overlay button:text("reset to defaults")')
+    got = await ev(pg, panel)
+    await pg.click('.xt-overlay .xt-secondary'); await pg.wait_for_timeout(50)
+    stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")
+    check('S11 settings: reset refills the form, close without save keeps the stored values',
+          {k: got[k] for k in defaults} == defaults and stored == saved and await ev(pg, panel) is None, (got, stored))
+    await goto(pg, 'https://x.com/home?light=1')
+    got = await open_panel()
+    check("S12 settings: light like x's light theme", got and got['dark'] is False, got)
+    check('S13 settings: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+async def second_copy(p):
+    b, pg, st = await setup(p, 'new', query=cfg(button=True), copies=2)
+    menu = await ev(pg, '() => window.__menu.length')
+    got = await ev(pg, "() => document.querySelectorAll('.xt-embed-btn').length")
+    await share(pg, 'new', '#t1001')
+    await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
+    copied = await clip(pg)
+    check('C1 a second copy of the script stays inactive', menu == 1 and got == 3 and copied == [['gm', fx('nasa', '1001')]], (menu, got, copied))
+    check('C2 second copy: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+# ── modules ──────────────────────────────────────────────────────────────────
+async def modules(p):
+    b, pg, st = await setup(p, 'new')
+    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+    got = await ev(pg, "() => [...document.querySelectorAll('.xt-head [data-key]')].map((i) => [i.dataset.key, i.checked])")
+    check('M1 settings: one switch per tweak, on by default', got == [['embed', True]], got)
+    await pg.click('.xt-head:has-text("embed links") input')
+    got = await ev(pg, "() => [...document.querySelectorAll('[data-key^=\"embed.\"]')].every((i) => i.disabled)")
+    check("M2 settings: a tweak switched off greys out its settings", got)
+    await pg.click('.xt-overlay .xt-primary'); await pg.wait_for_timeout(100)
+    stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:modules'))")
+    check('M3 settings: the switch is stored and asks for a reload', stored == {'embed': False} and await toast(pg) == 'Reload x to switch tweaks on or off', (stored, await toast(pg)))
+    await goto(pg, 'https://x.com/home')
+    await share(pg, 'new', '#t1001')
+    found = await item_text(pg)
+    await pg.click('#copy'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check("M4 embed switched off: x's copy link works as before", found is None and got == [['x', 'https://x.com/nasa/status/1001?s=46&t=abc']], (found, got))
+    check('M5 switches: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    b, pg, st = await setup(p, 'new', query='?xembed')
+    await share(pg, 'new', '#t1001')
+    found = await item_text(pg)
+    await pg.click('#copy'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+    panel = await ev(pg, "() => !!document.querySelector('.xt-overlay')")
+    check('M6 the standalone xembed running too: embed links stay off here, so nothing is copied twice',
+          found is None and got == [['x', 'https://x.com/nasa/status/1001?s=46&t=abc']] and panel, (found, got, panel))
+    check('M7 with the standalone xembed: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+async def main():
+    async with async_playwright() as p:
+        await layout_checks(p, 'new')
+        await layout_checks(p, 'old')
+        for part in (viewer, domains, settings, modules, second_copy):
+            await part(p)
+    failed = [n for n, ok in R if not ok]
+    print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))
+    sys.exit(1 if failed else 0)
+
+if __name__ == '__main__':
+    asyncio.run(main())
