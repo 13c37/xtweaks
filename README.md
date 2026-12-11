@@ -6,6 +6,8 @@
 
 small tweaks for x (twitter) in one userscript, each with its own switch in one settings panel. works on the new x layout (x-web) and the old one.
 
+![demo: photo viewer, embed link, download button and the one settings panel](docs/demo.webp)
+
 | tweak | what it does | also as a single script |
 |---|---|---|
 | **embed links** | x's **copy link** copies `https://fixupx.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (fixupx.com, fxtwitter.com, vxtwitter.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
