@@ -10,7 +10,7 @@ small tweaks for x (twitter) in one userscript, each with its own switch in one 
 
 <sub>demo artwork: [@hex_termina](https://x.com/hex_termina), [@shockyoupan](https://x.com/shockyoupan).</sub>
 
-![the xtweaks settings panel](docs/settings.webp)
+<img src="docs/settings.webp" alt="the xtweaks settings panel" width="300">
 
 | tweak | what it does | also as a single script |
 |---|---|---|
