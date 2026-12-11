@@ -61,12 +61,11 @@ published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). 
 
 ### demo
 
-the demo animations of all four repos come from `demo/`: `stage.html` is a small x-like page (new layout, dark theme) with one made-up post and photos drawn by `record.py`, which runs the real built script on it, drives it with a visible pointer and key hints, and writes `docs/demo.webp` into each clone next to this one (`python demo/record.py [xembed|xsave|twOpenOriginalImage|xtweaks]`, needs playwright and imagemagick 7).
+`docs/demo.webp` (one take: photo viewer, embed link, download button) and `docs/settings.webp` are real captures from a normal browser on x's new layout, dark theme, cut from one screen recording. xembed and xsave use crops of the same take, so the set reads as one.
 
-- same stage, 800 × 660, 12 fps and pace for all four, so they read as one set. one feature per scene, no captions beyond the key hints.
-- made-up account and art only: no real posts, people or third-party artwork.
-- animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). keep each file well under 1 mb.
-- re-record when the visible ui of a script changes; `stage.html` only mimics the parts of x the scripts touch.
+- real captures only, no mock pages. artwork in the demo is credited under it.
+- animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). 15 fps, keep each file under 5 mb.
+- re-capture when the visible ui of a script changes.
 
 ### x's two layouts
 

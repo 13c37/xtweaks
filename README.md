@@ -6,7 +6,11 @@
 
 small tweaks for x (twitter) in one userscript, each with its own switch in one settings panel. works on the new x layout (x-web) and the old one.
 
-![demo: photo viewer, embed link, download button and the one settings panel](docs/demo.webp)
+![demo: open a photo, step through the post, copy the embed link, download every photo, then change the viewer's background and size](docs/demo.webp)
+
+<sub>demo artwork: [@hex_termina](https://x.com/hex_termina), [@shockyoupan](https://x.com/shockyoupan).</sub>
+
+![the xtweaks settings panel](docs/settings.webp)
 
 | tweak | what it does | also as a single script |
 |---|---|---|
