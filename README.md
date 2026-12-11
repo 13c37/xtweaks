@@ -1,5 +1,7 @@
 # xtweaks
 
+[![greasy fork version](https://img.shields.io/greasyfork/v/610378?label=greasy%20fork)](https://greasyfork.org/en/scripts/610378-xtweaks)
+[![greasy fork installs](https://img.shields.io/greasyfork/dt/610378?label=installs)](https://greasyfork.org/en/scripts/610378-xtweaks)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 small tweaks for x (twitter) in one userscript, each with its own switch in one settings panel. works on the new x layout (x-web) and the old one.
@@ -16,7 +18,7 @@ want only one tweak? the single scripts stay maintained.
 
 1. install a userscript manager: [violentmonkey](https://violentmonkey.github.io/), [tampermonkey](https://www.tampermonkey.net/) or [scriptcat](https://docs.scriptcat.org/en/).
 2. chrome / edge only: open `chrome://extensions` (or `edge://extensions`), open your manager's **details** and enable **allow user scripts** (on older versions: turn on **developer mode** instead). without this, manifest v3 browsers don't run userscripts.
-3. install [`xtweaks.user.js`](https://raw.githubusercontent.com/13c37/xtweaks/main/xtweaks.user.js), then reload x.com.
+3. install the script from **[greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks)** or from the [latest github release](https://github.com/13c37/xtweaks/releases/latest/download/xtweaks.user.js), published automatically for every version ([all releases](https://github.com/13c37/xtweaks/releases)), then reload x.com.
 
 updates arrive automatically through your userscript manager. if you use a single script (xembed, xsave, twOpenOriginalImage) too, xtweaks leaves that tweak to it, so nothing runs twice; remove the single script to manage everything here.
 
