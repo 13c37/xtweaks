@@ -5,15 +5,15 @@ x-web layout (fixture_new.html). The userscript manager's GM_* functions and the
 record what the script writes; no real x traffic. Build first: node build.js
 
     pip install -r tests/requirements.txt && python -m playwright install chromium
-    python tests/suite.py                # tests ../xtweaks.user.js
-    python tests/suite.py path/to/other.user.js
+    python tests/embed/suite.py                # tests ../xtweaks.user.js
+    python tests/embed/suite.py path/to/other.user.js
 """
 import asyncio, json, os, sys, urllib.parse
 from pathlib import Path
 from playwright.async_api import async_playwright
 
 BASE = Path(__file__).resolve().parent
-SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BASE.parent / 'xtweaks.user.js'
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BASE.parent.parent / 'xtweaks.user.js'
 R = []
 
 def check(name, ok, info=''):
@@ -274,13 +274,13 @@ async def modules(p):
     b, pg, st = await setup(p, 'new')
     await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
     got = await ev(pg, "() => [...document.querySelectorAll('.xt-head [data-key]')].map((i) => [i.dataset.key, i.checked])")
-    check('M1 settings: one switch per tweak, on by default', got == [['embed', True]], got)
+    check('M1 settings: one switch per tweak, on by default', got == [['embed', True], ['save', True]], got)
     await pg.click('.xt-head:has-text("embed links") input')
     got = await ev(pg, "() => [...document.querySelectorAll('[data-key^=\"embed.\"]')].every((i) => i.disabled)")
     check("M2 settings: a tweak switched off greys out its settings", got)
     await pg.click('.xt-overlay .xt-primary'); await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:modules'))")
-    check('M3 settings: the switch is stored and asks for a reload', stored == {'embed': False} and await toast(pg) == 'Reload x to switch tweaks on or off', (stored, await toast(pg)))
+    check('M3 settings: the switch is stored and asks for a reload', stored == {'embed': False, 'save': True} and await toast(pg) == 'Reload x to switch tweaks on or off', (stored, await toast(pg)))
     await goto(pg, 'https://x.com/home')
     await share(pg, 'new', '#t1001')
     found = await item_text(pg)

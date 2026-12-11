@@ -1,0 +1,43 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>x (old layout)</title>
+<style>
+body{margin:0;font:15px Arial,sans-serif;background:#fff;color:#0f1419}
+article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid #cfd9de}
+[role=group]{display:flex;justify-content:space-between;align-items:center;max-width:425px}
+[role=group] button:not(.xt-save-btn){all:unset;display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center}
+[role=group] button:not(.xt-save-btn) svg{width:20px;height:20px;color:rgb(83, 100, 113);fill:currentColor}
+img,video{width:120px;height:80px;object-fit:cover;background:#ccc}
+[role=link]{display:block;border:1px solid #cfd9de;border-radius:12px;padding:6px;margin:6px 0}
+</style></head>
+<body><div id="react-root"><main role="main"><section aria-label="Timeline: Your Home Timeline"><div id="timeline"></div></section></main></div>
+<script>
+// old client (#react-root, data-testid): renders posts right away, graphql arrives over fetch;
+// a post loaded later (window.__addLate) comes over xhr, like TweetDetail.
+window.__nav = [];
+const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><g><path d="M3 3h18v18H3z"></path></g></svg>';
+const media = (list) => list.map((m) => m.type === 'photo'
+  ? `<img alt="Image" src="https://pbs.twimg.com/media/${m.key}?format=${m.fmt}&name=small">`
+  : `<video preload="none" poster="https://pbs.twimg.com/${m.type === 'gif' ? 'tweet_video_thumb' : 'ext_tw_video_thumb'}/${m.key}.jpg"></video>`).join('');
+// quoted posts on the old layout are a clickable box without a link to the status
+const quote = (q) => q ? `<div role="link" tabindex="0"><div><span>@${q.user}</span></div><div>${media(q.media)}</div></div>` : '';
+const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
+  <div><button data-testid="reply">${icon}</button></div><div><button data-testid="retweet">${icon}</button></div>
+  <div><button data-testid="like">${icon}</button></div><div><button data-testid="bookmark">${icon}</button></div>
+  <div><button aria-label="Share post">${icon}</button></div></div>`;
+const post = (p) => `<div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0" id="t${p.id}">
+  <div><a href="/${p.user}">@${p.user}</a> · <a href="/${p.user}/status/${p.id}"><time datetime="2026-12-01T00:00:00.000Z">dec 1</time></a></div>
+  <div data-testid="tweetText">post ${p.id}</div><div>${media(p.media)}</div>${quote(p.quote)}${actions()}</article></div>`;
+document.addEventListener('click', (e) => { const a = e.target.closest('article'); if (a) window.__nav.push(a.id); });
+(async () => {
+  const posts = (await (await fetch('/__test/posts.json')).json()).filter((p) => p.layouts.includes('old'));
+  const timeline = document.getElementById('timeline');
+  timeline.innerHTML = posts.filter((p) => !p.late).map(post).join('');
+  await (await fetch('/i/api/graphql/q1/HomeTimeline?variables=%7B%7D')).text();
+  window.__addLate = () => {
+    const x = new XMLHttpRequest();
+    x.open('GET', '/i/api/graphql/q2/TweetDetail?variables=%7B%7D');
+    x.onload = () => timeline.insertAdjacentHTML('beforeend', posts.filter((p) => p.late).map(post).join(''));
+    x.send();
+  };
+  window.__ready = true;
+})();
+</script></body></html>

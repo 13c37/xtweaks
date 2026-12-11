@@ -1,18 +1,26 @@
 # tests
 
-release checks: the built `xtweaks.user.js` runs on simulated x.com pages in headless chromium, for the old layout (`fixture.html`, `#react-root` with `data-testid`) and the x-web layout (`fixture_new.html`, modelled on x.com in dec 2026: base-ui share menu, `icon-link`, the photo viewer dialog). the userscript manager's `GM_*` functions and the page's clipboard are stand-ins that record what gets copied. no real x traffic.
+release checks: the built `xtweaks.user.js` runs on simulated x.com pages in headless chromium. every module has its own folder with its own suite and fixtures, for the old layout (`fixture.html`, `#react-root` with `data-testid`) and the x-web layout (`fixture_new.html`). the userscript manager's `GM_*` functions, the clipboard and x's servers are stand-ins that record what the script copies or downloads. no real x traffic.
 
 ```
 pip install -r tests/requirements.txt
 python -m playwright install chromium
 node build.js
-python tests/suite.py
+python tests/embed/suite.py
+python tests/save/suite.py
 ```
 
-`python tests/suite.py path/to/other.user.js` runs the checks against another copy of the script, e.g. the one on `main`, to see whether a check catches a bug.
+`python tests/<module>/suite.py path/to/other.user.js` runs the checks against another copy of the script, e.g. the one on `main`, to see whether a check catches a bug.
 
 covers:
-- **embed** (ported from xembed), on both layouts: relabelling and taking over x's copy link (click and enter), the menu closing, the toast, quoted posts, ctrl + c on a focused post and a focused quote, ctrl + c with a text selection, the clipboard fallback for a menu the script can't read, the optional button, everything switched off; the photo viewer, preset, custom and invalid domains.
-- **settings panel**: defaults, theme, save, reset, esc, the shared `13c37:settings-open` event.
-- **modules**: one switch per tweak, a tweak switched off greys out its settings, is stored and stays off after a reload; the standalone xembed running too.
+- **embed** (`tests/embed`, ported from xembed; x-web fixture modelled on x.com in dec 2026: base-ui share menu, `icon-link`, the photo viewer dialog), on both layouts: relabelling and taking over x's copy link (click and enter), the menu closing, the toast, quoted posts, ctrl + c on a focused post and a focused quote, ctrl + c with a text selection, the clipboard fallback for a menu the script can't read, the optional button, everything switched off; the photo viewer, preset, custom and invalid domains.
+- **save** (`tests/save`, ported from xsave): one button per post with media on both layouts (none on text posts, quoted posts or outer articles), labels, icon size and colour taken from x's own icons, graphql capture over fetch and xhr in both json shapes, the inline ssr payload, quoted media, highest-bitrate video, the embed api and dom fallbacks, the fail state and its reset, recycled articles, the `GM_download` → blob fallback, file name template and sanitising, gif conversion (frame count, delay, auto and forced fps, mp4 fallback).
+- **settings panel** (both suites): defaults, theme, save, reset, esc, the shared `13c37:settings-open` event.
+- **modules**: one switch per tweak, a tweak switched off greys out its settings, is stored and stays off after a reload; save switched off adds no buttons; the standalone xembed or xsave running too.
 - a second copy of the script, and page errors.
+
+`save/clip.mp4` is the gif test clip: 64x48, 20 fps, 2 s. it is vp9 because playwright's chromium has no h264. made with
+
+```
+ffmpeg -f lavfi -i testsrc=size=64x48:rate=20:duration=2 -c:v libvpx-vp9 -pix_fmt yuv420p -movflags +faststart -map_metadata -1 -fflags +bitexact tests/save/clip.mp4
+```
