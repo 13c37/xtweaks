@@ -79,6 +79,7 @@ changed viewer settings apply after reloading x.
 | single downloads use zip file names | on | `user-id-img1.jpg` like inside the zip |
 | drop “-orig” from file names | off | |
 
+## troubleshooting
 
 - **nothing happens**: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
 - **a tweak does nothing, the others work**: it may be switched off in the settings, or the single script for it is installed too and does the work (see install). a tweak that fails logs an error and leaves the others running.
