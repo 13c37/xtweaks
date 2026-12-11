@@ -46,7 +46,10 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - every user-facing change bumps `@version` in `src/header.js` and adds a `### <version>` entry under `## changelog` in [README.md](README.md), in the same commit. userscript managers update from the raw github url (`@updateURL`), so a merge to `main` is a release.
 - the changelog lists user-facing changes only, in plain words; no refactors, tests or ci.
 - `.github/workflows/release.yml` turns a new `@version` on `main` into tag `v<version>` and a github release with that changelog entry as notes and the script attached. never tag or release by hand; a push without a version bump releases nothing.
-- `GREASYFORK.md` is the additional info for the greasy fork listing; update it when user-facing text changes.
+
+### greasy fork
+
+published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). it syncs from `https://raw.githubusercontent.com/13c37/xtweaks/main/xtweaks.user.js`, so a merged version bump reaches greasy fork without manual steps. the additional info syncs from `https://raw.githubusercontent.com/13c37/xtweaks/main/GREASYFORK.md`; update that file when user-facing text changes. the push webhook syncs both files on every push to `main`, so a change to `GREASYFORK.md` alone needs no version bump.
 
 ### x's two layouts
 
@@ -60,4 +63,4 @@ maintainer: violentmonkey on helium (chromium, windows), 1440p at 125 % and 1080
 
 - [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave) and [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) are the single scripts. they stay maintained for people who want just one tweak.
 - all of them talk through one document event, `13c37:settings-open`: opening one settings panel closes the others. the name is a contract: change it in all scripts in the same release, never in one.
-- the repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`, and the github settings (description style, topics, the "protect main" ruleset, the greasy fork push webhook). change shared conventions in all repos together.
+- the repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`, and the github settings (description style, greasy fork as homepage, topics, the "protect main" ruleset, the greasy fork push webhook). change shared conventions in all repos together.

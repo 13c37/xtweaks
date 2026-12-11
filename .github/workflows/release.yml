@@ -69,7 +69,7 @@ jobs:
             exit 1
           fi
           # shellcheck disable=SC2016 # backticks are literal markdown, not command substitution
-          printf '\ninstall: click `%s` below with a userscript manager installed.\n' "$SCRIPT" >> notes.md
+          printf '\ninstall: click `%s` below with a userscript manager installed, or get it from [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks).\n' "$SCRIPT" >> notes.md
           cat notes.md
 
       - name: syntax check
