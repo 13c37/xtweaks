@@ -337,6 +337,10 @@ async def new_client(p):
         await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(300)
         got=await ev(pg,"()=>document.querySelector('.xt-panel').classList.contains('xt-dark')?'dark':'light'")
         check(f'L10 settings theme follows x ({want}), not the system ({scheme})', got==want, got)
+        if want=='dark':
+            await ev(pg,"()=>{document.documentElement.dataset.theme='light'}"); await pg.wait_for_timeout(300)
+            got=await ev(pg,"()=>document.querySelector('.xt-panel').classList.contains('xt-dark')?'dark':'light'")
+            check('L12 settings theme switches when x switches to light while open', got=='light', got)
         await b.close()
 
     # x declares a dark page scheme: the settings frame must stay see-through (no opaque sheet over the page)
