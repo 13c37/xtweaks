@@ -52,7 +52,7 @@ click the download button in the action bar of a post.
 
 | setting | default | what it does |
 |---|---|---|
-| file name | `{user}-{id}-{n}` | template without extension. tokens: `{user}` handle, `{id}` post id, `{n}` media number, `{date}` post date (`yyyy-mm-dd`, utc), `{type}` `photo` / `video` / `gif`. a `/` creates subfolders in your downloads folder, e.g. `x/{user}/{date}-{id}-{n}`. subfolders need `GM_download`; in tampermonkey set settings → downloads → download mode to **browser api**. |
+| file name | `{user}-{id}-{n}` | template without extension. tokens: `{user}` handle, `{id}` post id, `{n}` media number, `{date}` post date (`yyyy-mm-dd`, utc), `{type}` `photo` / `video` / `gif`, `{filename}` x's own file name of the media (the `IMAGE_ID` in `pbs.twimg.com/media/IMAGE_ID`). a `/` creates subfolders in your downloads folder, e.g. `x/{user}/{date}-{id}-{n}`. subfolders need `GM_download`; in tampermonkey set settings → downloads → download mode to **browser api**. |
 | include media of quoted posts | on | also downloads the media of a quoted post |
 | save gifs as | `.gif` | `.gif` converts in the browser, `.mp4` saves x's original file (smaller, instant) |
 | gif frame rate | auto | auto reads the clip's own frame rate from the mp4 (capped at 25 fps) and lowers it for long or large clips to keep files around 10–25 mb, never below 10 fps. 10 / 15 / 25 fps force a rate |
@@ -95,6 +95,10 @@ changed viewer settings apply after reloading x.
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.2.0
+
+- download: new file name token `{filename}`, x's own name of the photo, video or gif (e.g. `{user}_{id}-{filename}`), from xsave 1.5.0
 
 ### 0.1.1
 
