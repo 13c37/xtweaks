@@ -420,6 +420,14 @@ async def settings(p):
     check('S15 settings: unsafe characters and ".." are removed, unknown tokens kept', got == ['nasa_1/x{foo}.jpg'], got)
     await b.close()
 
+    b, pg, st = await setup(p, 'old', cfg(filename='{user}_{id}-{filename}'))
+    await click(pg, 'spacex'); await settle(pg, 'spacex')
+    await click(pg, 'vic'); await settle(pg, 'vic')
+    got = [d['name'] for d in await downloads(pg)]
+    sx, vic = f"spacex_{P['spacex']['id']}", f"vic_{P['vic']['id']}"
+    check("S16 settings: {filename} is x's own media name", got == [f'{sx}-sx1.jpg', f'{sx}-sx2.jpg', f'{sx}-sx3.png', f'{sx}-sx4.jpg', f'{vic}-c.mp4'], got)
+    await b.close()
+
 async def gifs(p):
     for query, delay, frames, label in (('', 5, (40, 41), 'auto: the clip\'s own 20 fps'), (cfg(gifFps=10), 10, (20, 21), 'forced 10 fps')):
         b, pg, st = await setup(p, 'old', query)
