@@ -21,6 +21,7 @@ const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
  * @property {(settings: object) => void} [load]   fixes stored values after loading (e.g. a removed preset)
  * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
  * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
+ * @property {(key: string, input: HTMLElement) => HTMLElement | void} [helper]  extra controls under a field's row
  * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
  *   refresh, changed settings apply after reloading x
  * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
@@ -97,7 +98,11 @@ function openSettings() {
     row(control(mod.id, '', 'switch'), mod.name, mod.hint, 'xt-row xt-head'),
     ...mod.fields.map(([title, rows]) => h('div', { className: 'xt-fields' },
       h('h3', { textContent: title }),
-      ...rows.map(([key, label, kind, hint]) => row(control(mod.id, key, kind), label, hint)))));
+      ...rows.map(([key, label, kind, hint]) => {
+        const input = control(mod.id, key, kind);
+        const more = mod.helper?.(key, input);
+        return more ? h('div', { className: 'xt-field' }, row(input, label, hint), more) : row(input, label, hint);
+      }))));
 
   const value = (input) => (input.type === 'checkbox' ? input.checked : input.value);
   const sync = () => {
@@ -111,6 +116,7 @@ function openSettings() {
     for (const mod of MODULES) {
       for (const [key, input] of Object.entries(inputs[mod.id])) {
         input[input.type === 'checkbox' ? 'checked' : 'value'] = key ? values(mod)[key] : modules(mod);
+        if (input.type === 'text') input.dispatchEvent(new Event('input'));
       }
     }
     sync();
@@ -149,11 +155,11 @@ function openSettings() {
       h('header', {},
         h('h2', { textContent: 'xtweaks' }),
         h('span', { textContent: `v${GM_info.script.version}` }),
+        h('span', { className: 'xt-by' }, 'by ', h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: '13c37', title: 'xtweaks on github' })),
         button('×', 'xt-x', close)),
       h('main', {}, ...MODULES.map(section)),
       h('footer', {},
-        button('reset to defaults', 'xt-link', () => fill((mod) => mod.defaults, () => true)),
-        h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: 'github', className: 'xt-link' }),
+        button('reset to defaults', 'xt-link xt-reset', () => fill((mod) => mod.defaults, () => true)),
         button('save', 'xt-primary', save),
         button('close', 'xt-secondary', close))));
   // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
@@ -208,7 +214,15 @@ const CORE_CSS = `
   .xt-panel button, .xt-link { border: 0; background: none; cursor: pointer; text-decoration: none; }
   .xt-link { color: var(--muted) !important; font-size: 14px; }
   .xt-link:hover { text-decoration: underline; }
-  .xt-panel footer a { margin-right: auto; }
+  .xt-help { padding: 0 0 8px; }
+  .xt-field:has(:disabled) .xt-help { opacity: .5; pointer-events: none; }
+  .xt-example { margin-bottom: 8px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .xt-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xt-panel .xt-token { padding: 3px 10px; border: 1px solid var(--line); border-radius: 9999px; color: var(--fg); font-size: 13px; }
+  .xt-panel .xt-token:hover { border-color: var(--accent); color: var(--accent); }
+  .xt-panel footer .xt-reset { margin-right: auto; color: #f4212e !important; }
+  .xt-panel .xt-by a { color: var(--accent); font-weight: 700; text-decoration: none; }
+  .xt-panel .xt-by a:hover { text-decoration: underline; }
   .xt-x { margin-left: auto; font-size: 26px !important; line-height: 1 !important; padding: 0 4px; }
   .xt-primary, .xt-secondary { padding: 8px 20px; border-radius: 9999px; font-weight: 700 !important; }
   .xt-primary { background: var(--fg) !important; color: var(--bg) !important; }

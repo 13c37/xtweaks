@@ -96,6 +96,11 @@ changed viewer settings apply after reloading x.
 
 ## changelog
 
+### 0.3.0
+
+- download: the file name field shows a live example of the result, and buttons for each part add it where the cursor is, from xsave 1.6.0
+- settings: the header says "by 13c37" with a link to the repo, and "reset to defaults" is red
+
 ### 0.2.0
 
 - download: new file name token `{filename}`, x's own name of the photo, video or gif (e.g. `{user}_{id}-{filename}`), from xsave 1.5.0

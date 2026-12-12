@@ -428,6 +428,37 @@ async def settings(p):
     check("S16 settings: {filename} is x's own media name", got == [f'{sx}-sx1.jpg', f'{sx}-sx2.jpg', f'{sx}-sx3.png', f'{sx}-sx4.jpg', f'{vic}-c.mp4'], got)
     await b.close()
 
+    b, pg, st = await setup(p, 'old')
+    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()"); await pg.wait_for_timeout(100)
+    example = lambda: ev(pg, "() => document.querySelector('.xt-example').textContent")
+    field = '[data-key="save.filename"]'
+    got = await example()
+    check('S17 file name helper: example of the default name', got == '→ nasa-1866169380556706099-1.jpg', got)
+    await pg.fill(field, 'x/{date}_{filename}')
+    got = await example()
+    check('S18 file name helper: example follows typing, / shows the folder', got == '→ x/2024-12-09_GeUH7xXWsAAx3Qz.jpg', got)
+    await pg.fill(field, '{user}-{n}')
+    await ev(pg, "() => document.querySelector('[data-key=\"save.filename\"]').setSelectionRange(7, 7)")
+    await pg.click('.xt-token:text("id")')
+    got = [await pg.input_value(field), await example(), await ev(pg, "() => document.activeElement.dataset.key")]
+    check('S19 file name helper: a part button adds its token at the cursor, field keeps focus',
+          got == ['{user}-{id}{n}', '→ nasa-18661693805567060991.jpg', 'save.filename'], got)
+    titles = await ev(pg, "() => [...document.querySelectorAll('.xt-token')].map((b) => b.textContent + '|' + !!b.title)")
+    check('S20 file name helper: all 7 parts, each with a tooltip',
+          titles == [f'{t}|true' for t in ('user', 'id', 'n', 'date', 'type', 'filename', '/ folder')], titles)
+    await pg.click('.xt-overlay button:text("reset to defaults")')
+    got = await example()
+    check('S21 file name helper: reset refreshes the example', got == '→ nasa-1866169380556706099-1.jpg', got)
+    await pg.click('[data-key="save"]')
+    got = await ev(pg, "() => getComputedStyle(document.querySelector('.xt-help')).pointerEvents")
+    check('S22 file name helper: greyed out with the module switched off', got == 'none', got)
+    got = await ev(pg, "() => { const o = document.querySelector('.xt-overlay'); const a = o.querySelector('header .xt-by a'); const r = o.querySelector('.xt-reset');"
+                       " return [a.closest('.xt-by').textContent, a.href, getComputedStyle(r).color, !!o.querySelector('footer a')]; }")
+    check('S23 settings: header says by 13c37 linking the repo, reset is red, no github link in the footer',
+          got == ['by 13c37', 'https://github.com/13c37/xtweaks', 'rgb(244, 33, 46)', False], got)
+    check('S24 file name helper: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
 async def gifs(p):
     for query, delay, frames, label in (('', 5, (40, 41), 'auto: the clip\'s own 20 fps'), (cfg(gifFps=10), 10, (20, 21), 'forced 10 fps')):
         b, pg, st = await setup(p, 'old', query)
