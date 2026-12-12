@@ -96,6 +96,10 @@ changed viewer settings apply after reloading x.
 
 ## changelog
 
+### 0.3.1
+
+- viewer: quick repeated flicks on a photo carousel no longer stutter, from twOpenOriginalImage 0.1.53
+
 ### 0.3.0
 
 - download: the file name field shows a live example of the result, and buttons for each part add it where the cursor is, from xsave 1.6.0
