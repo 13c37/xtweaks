@@ -1,8 +1,20 @@
 // ── save: a download button on every post with media ───────────────────────
 // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-// in sync with xsave 1.5.0
+// in sync with xsave 1.6.0
 defineModule((() => {
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
+  /** the file name parts, as buttons under the file name field */
+  const TOKENS = [
+    ['user', 'user', "the poster's handle"],
+    ['id', 'id', "the post's number"],
+    ['n', 'n', 'number of the media in the post: 1, 2, 3 …'],
+    ['date', 'date', 'post date, yyyy-mm-dd'],
+    ['type', 'type', 'photo, video or gif'],
+    ['filename', 'filename', "x's own name of the media file"],
+    ['/', '/ folder', 'everything before it becomes a subfolder'],
+  ];
+  /** a real post, for the example under the file name field */
+  const SAMPLE = ['1866169380556706099', 'nasa', 1, 'photo', 'https://pbs.twimg.com/media/GeUH7xXWsAAx3Qz?format=jpg&name=orig', 'jpg'];
 
   return {
     id: 'save',
@@ -11,7 +23,7 @@ defineModule((() => {
     defaults: DEFAULTS,
     fields: [
       ['downloads', [
-        ['filename', 'file name', 'text:{user}-{id}-{n}', '{user} {id} {n} {date} {type} {filename} · / makes a subfolder'],
+        ['filename', 'file name', 'text:{user}-{id}-{n}', 'click a part below to add it'],
         ['quoted', 'include media of quoted posts', 'switch'],
       ]],
       ['gifs', [
@@ -25,8 +37,39 @@ defineModule((() => {
       value = value.trim();
       return value === '' ? DEFAULTS[key] : /^\d+$/.test(value) ? Number(value) : value;
     },
+    // live example of the file name, and one button per part that adds it where the cursor is
+    helper(key, input) {
+      if (key !== 'filename') return;
+      const example = h('div', { className: 'xt-example' });
+      input.addEventListener('input', () => {
+        const [id, user, n, type, url, ext] = SAMPLE;
+        example.textContent = `→ ${fileName(input.value.trim() || DEFAULTS.filename, id, user, n, type, url)}.${ext}`;
+      });
+      const add = (token) => {
+        input.focus();
+        input.setRangeText(token, input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const parts = TOKENS.map(([token, textContent, title]) => h('button', {
+        type: 'button', className: 'xt-token', textContent, title, onclick: () => add(token === '/' ? '/' : `{${token}}`),
+      }));
+      return h('div', { className: 'xt-help' }, example, h('div', { className: 'xt-tokens' }, ...parts));
+    },
     start,
   };
+
+  /** file name (may contain folders) from a template */
+  function fileName(template, id, user, n, type, url) {
+    const date = new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString().slice(0, 10);
+    const filename = url ? new URL(url).pathname.split('/').pop().replace(/\.\w+$/, '') : '';
+    const tokens = { user, id, n, date, type, filename };
+    return template
+      .replace(/\{(\w+)\}/g, (m, key) => tokens[key] ?? m)
+      .split(/[/\\]/)
+      .map((part) => part.replace(/[:*?"<>|\x00-\x1f]/g, '_').trim())
+      .filter((part) => part && part !== '.' && part !== '..')
+      .join('/') || `${user}-${id}-${n}`;
+  }
 
   function start(settings) {
     // the standalone xsave in the same browser: the first one to run adds the buttons, the other stays inactive
@@ -116,18 +159,7 @@ defineModule((() => {
       }
     }
 
-    /** file name (may contain folders) from the user's template */
-    function fileName(id, user, n, type, url) {
-      const date = new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString().slice(0, 10);
-      const filename = url ? new URL(url).pathname.split('/').pop().replace(/\.\w+$/, '') : '';
-      const tokens = { user, id, n, date, type, filename };
-      return settings.filename
-        .replace(/\{(\w+)\}/g, (m, key) => tokens[key] ?? m)
-        .split(/[/\\]/)
-        .map((part) => part.replace(/[:*?"<>|\x00-\x1f]/g, '_').trim())
-        .filter((part) => part && part !== '.' && part !== '..')
-        .join('/') || `${user}-${id}-${n}`;
-    }
+    const fileNameOf = (...args) => fileName(settings.filename, ...args);
 
     // ── gif encoder (median-cut quantizer + lzw), built on the first gif download ──
     let gifEncoder;
@@ -412,7 +444,7 @@ defineModule((() => {
         entry?.items.forEach((item, i) => {
           if (seen.has(item.url)) return;
           seen.add(item.url);
-          jobs.push({ ...item, name: fileName(id, entry.user || domUser || 'x', i + 1, item.type, item.url) });
+          jobs.push({ ...item, name: fileNameOf(id, entry.user || domUser || 'x', i + 1, item.type, item.url) });
         });
       }
       return jobs;
@@ -469,7 +501,7 @@ defineModule((() => {
       const urls = [...new Set([...article.querySelectorAll('img[src*="//pbs.twimg.com/media/"]')].map((img) => img.src))];
       return urls.map((src, i) => {
         const item = toItem({ type: 'photo', media_url_https: src });
-        return { ...item, name: fileName(id || '0', user || 'x', i + 1, 'photo', item.url) };
+        return { ...item, name: fileNameOf(id || '0', user || 'x', i + 1, 'photo', item.url) };
       });
     }
 

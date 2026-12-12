@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.2.0
+// @version      0.3.0
 // @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (fixupx, fxtwitter, vxtwitter, …) a download button for original-quality photos, videos and GIFs, and an original-size photo viewer (j / k, zip, copy). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -60,6 +60,7 @@
    * @property {(settings: object) => void} [load]   fixes stored values after loading (e.g. a removed preset)
    * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
    * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
+   * @property {(key: string, input: HTMLElement) => HTMLElement | void} [helper]  extra controls under a field's row
    * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
    *   refresh, changed settings apply after reloading x
    * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
@@ -136,7 +137,11 @@
       row(control(mod.id, '', 'switch'), mod.name, mod.hint, 'xt-row xt-head'),
       ...mod.fields.map(([title, rows]) => h('div', { className: 'xt-fields' },
         h('h3', { textContent: title }),
-        ...rows.map(([key, label, kind, hint]) => row(control(mod.id, key, kind), label, hint)))));
+        ...rows.map(([key, label, kind, hint]) => {
+          const input = control(mod.id, key, kind);
+          const more = mod.helper?.(key, input);
+          return more ? h('div', { className: 'xt-field' }, row(input, label, hint), more) : row(input, label, hint);
+        }))));
 
     const value = (input) => (input.type === 'checkbox' ? input.checked : input.value);
     const sync = () => {
@@ -150,6 +155,7 @@
       for (const mod of MODULES) {
         for (const [key, input] of Object.entries(inputs[mod.id])) {
           input[input.type === 'checkbox' ? 'checked' : 'value'] = key ? values(mod)[key] : modules(mod);
+          if (input.type === 'text') input.dispatchEvent(new Event('input'));
         }
       }
       sync();
@@ -188,11 +194,11 @@
         h('header', {},
           h('h2', { textContent: 'xtweaks' }),
           h('span', { textContent: `v${GM_info.script.version}` }),
+          h('span', { className: 'xt-by' }, 'by ', h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: '13c37', title: 'xtweaks on github' })),
           button('×', 'xt-x', close)),
         h('main', {}, ...MODULES.map(section)),
         h('footer', {},
-          button('reset to defaults', 'xt-link', () => fill((mod) => mod.defaults, () => true)),
-          h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: 'github', className: 'xt-link' }),
+          button('reset to defaults', 'xt-link xt-reset', () => fill((mod) => mod.defaults, () => true)),
           button('save', 'xt-primary', save),
           button('close', 'xt-secondary', close))));
     // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
@@ -247,7 +253,15 @@
     .xt-panel button, .xt-link { border: 0; background: none; cursor: pointer; text-decoration: none; }
     .xt-link { color: var(--muted) !important; font-size: 14px; }
     .xt-link:hover { text-decoration: underline; }
-    .xt-panel footer a { margin-right: auto; }
+    .xt-help { padding: 0 0 8px; }
+    .xt-field:has(:disabled) .xt-help { opacity: .5; pointer-events: none; }
+    .xt-example { margin-bottom: 8px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .xt-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
+    .xt-panel .xt-token { padding: 3px 10px; border: 1px solid var(--line); border-radius: 9999px; color: var(--fg); font-size: 13px; }
+    .xt-panel .xt-token:hover { border-color: var(--accent); color: var(--accent); }
+    .xt-panel footer .xt-reset { margin-right: auto; color: #f4212e !important; }
+    .xt-panel .xt-by a { color: var(--accent); font-weight: 700; text-decoration: none; }
+    .xt-panel .xt-by a:hover { text-decoration: underline; }
     .xt-x { margin-left: auto; font-size: 26px !important; line-height: 1 !important; padding: 0 4px; }
     .xt-primary, .xt-secondary { padding: 8px 20px; border-radius: 9999px; font-weight: 700 !important; }
     .xt-primary { background: var(--fg) !important; color: var(--bg) !important; }
@@ -573,9 +587,21 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.5.0
+  // in sync with xsave 1.6.0
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
+    /** the file name parts, as buttons under the file name field */
+    const TOKENS = [
+      ['user', 'user', "the poster's handle"],
+      ['id', 'id', "the post's number"],
+      ['n', 'n', 'number of the media in the post: 1, 2, 3 …'],
+      ['date', 'date', 'post date, yyyy-mm-dd'],
+      ['type', 'type', 'photo, video or gif'],
+      ['filename', 'filename', "x's own name of the media file"],
+      ['/', '/ folder', 'everything before it becomes a subfolder'],
+    ];
+    /** a real post, for the example under the file name field */
+    const SAMPLE = ['1866169380556706099', 'nasa', 1, 'photo', 'https://pbs.twimg.com/media/GeUH7xXWsAAx3Qz?format=jpg&name=orig', 'jpg'];
 
     return {
       id: 'save',
@@ -584,7 +610,7 @@
       defaults: DEFAULTS,
       fields: [
         ['downloads', [
-          ['filename', 'file name', 'text:{user}-{id}-{n}', '{user} {id} {n} {date} {type} {filename} · / makes a subfolder'],
+          ['filename', 'file name', 'text:{user}-{id}-{n}', 'click a part below to add it'],
           ['quoted', 'include media of quoted posts', 'switch'],
         ]],
         ['gifs', [
@@ -598,8 +624,39 @@
         value = value.trim();
         return value === '' ? DEFAULTS[key] : /^\d+$/.test(value) ? Number(value) : value;
       },
+      // live example of the file name, and one button per part that adds it where the cursor is
+      helper(key, input) {
+        if (key !== 'filename') return;
+        const example = h('div', { className: 'xt-example' });
+        input.addEventListener('input', () => {
+          const [id, user, n, type, url, ext] = SAMPLE;
+          example.textContent = `→ ${fileName(input.value.trim() || DEFAULTS.filename, id, user, n, type, url)}.${ext}`;
+        });
+        const add = (token) => {
+          input.focus();
+          input.setRangeText(token, input.selectionStart, input.selectionEnd, 'end');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        const parts = TOKENS.map(([token, textContent, title]) => h('button', {
+          type: 'button', className: 'xt-token', textContent, title, onclick: () => add(token === '/' ? '/' : `{${token}}`),
+        }));
+        return h('div', { className: 'xt-help' }, example, h('div', { className: 'xt-tokens' }, ...parts));
+      },
       start,
     };
+
+    /** file name (may contain folders) from a template */
+    function fileName(template, id, user, n, type, url) {
+      const date = new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString().slice(0, 10);
+      const filename = url ? new URL(url).pathname.split('/').pop().replace(/\.\w+$/, '') : '';
+      const tokens = { user, id, n, date, type, filename };
+      return template
+        .replace(/\{(\w+)\}/g, (m, key) => tokens[key] ?? m)
+        .split(/[/\\]/)
+        .map((part) => part.replace(/[:*?"<>|\x00-\x1f]/g, '_').trim())
+        .filter((part) => part && part !== '.' && part !== '..')
+        .join('/') || `${user}-${id}-${n}`;
+    }
 
     function start(settings) {
       // the standalone xsave in the same browser: the first one to run adds the buttons, the other stays inactive
@@ -689,18 +746,7 @@
         }
       }
 
-      /** file name (may contain folders) from the user's template */
-      function fileName(id, user, n, type, url) {
-        const date = new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString().slice(0, 10);
-        const filename = url ? new URL(url).pathname.split('/').pop().replace(/\.\w+$/, '') : '';
-        const tokens = { user, id, n, date, type, filename };
-        return settings.filename
-          .replace(/\{(\w+)\}/g, (m, key) => tokens[key] ?? m)
-          .split(/[/\\]/)
-          .map((part) => part.replace(/[:*?"<>|\x00-\x1f]/g, '_').trim())
-          .filter((part) => part && part !== '.' && part !== '..')
-          .join('/') || `${user}-${id}-${n}`;
-      }
+      const fileNameOf = (...args) => fileName(settings.filename, ...args);
 
       // ── gif encoder (median-cut quantizer + lzw), built on the first gif download ──
       let gifEncoder;
@@ -985,7 +1031,7 @@
           entry?.items.forEach((item, i) => {
             if (seen.has(item.url)) return;
             seen.add(item.url);
-            jobs.push({ ...item, name: fileName(id, entry.user || domUser || 'x', i + 1, item.type, item.url) });
+            jobs.push({ ...item, name: fileNameOf(id, entry.user || domUser || 'x', i + 1, item.type, item.url) });
           });
         }
         return jobs;
@@ -1042,7 +1088,7 @@
         const urls = [...new Set([...article.querySelectorAll('img[src*="//pbs.twimg.com/media/"]')].map((img) => img.src))];
         return urls.map((src, i) => {
           const item = toItem({ type: 'photo', media_url_https: src });
-          return { ...item, name: fileName(id || '0', user || 'x', i + 1, 'photo', item.url) };
+          return { ...item, name: fileNameOf(id || '0', user || 'x', i + 1, 'photo', item.url) };
         });
       }
 
