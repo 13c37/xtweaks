@@ -3,7 +3,7 @@
 // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
 // viewer() below is that script's code, unchanged except for its guard message. only the settings
 // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-// in sync with twOpenOriginalImage 0.1.51
+// in sync with twOpenOriginalImage 0.1.53
 //
 // The MIT License (MIT)
 // 
@@ -5091,6 +5091,8 @@ function initialize( user_options ) {
         // new x layout: drag a multi-photo carousel with the mouse like scrolling a page (touch already swipes).
         // the carousel follows the mouse 1:1 and stays where it is let go; a fling glides on and slows down.
         // a move of DRAG_THRESHOLD px or less is a click and still opens the viewer; a real drag swallows the click.
+        // a press on a gliding carousel grabs it at once (no threshold, no click), and a new fling adds to the old speed,
+        // so quick repeated flicks keep it moving instead of stopping and jumping on every press.
         // delegated listeners on the document, no observer.
         const
             CAROUSEL_SCROLLER_SELECTOR = ':is([class~="group/carousel"], [class~="group/slides"]) .overflow-x-auto',
@@ -5098,45 +5100,59 @@ function initialize( user_options ) {
             VELOCITY_WINDOW = 80, // ms of mouse movement that set the fling speed
             MAX_VELOCITY = 4, // px per ms
             FRICTION = 0.92; // speed kept per 16 ms frame
-        
-        let stop_glide = null;
-        
-        d.addEventListener( 'mousedown', function ( event ) {
-            if ( stop_glide ) {
-                stop_glide();
+
+        let glide = null; // { scroller, velocity, frame } while a fling glides
+
+        function stop_glide() {
+            const stopped = glide;
+
+            if ( stopped ) {
+                w.cancelAnimationFrame( stopped.frame );
+                glide = null;
             }
+            return stopped;
+        } // end of stop_glide()
+
+        d.addEventListener( 'mousedown', function ( event ) {
+            const stopped = stop_glide();
+
             if ( ( ! OPTIONS.CAROUSEL_DRAG ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
                 return;
             }
             const
                 target = event.target,
                 scroller = ( target && target.closest ) ? target.closest( CAROUSEL_SCROLLER_SELECTOR ) : null;
-            
+
             if ( ( ! scroller ) || ( scroller.scrollWidth <= scroller.clientWidth + 1 ) ) {
                 return;
             }
             event.preventDefault(); // no native link/image drag, no text selection
-            
+
             const
+                grabbed = ( stopped && ( stopped.scroller === scroller ) ) ? stopped : null, // pressed while it glided
                 start_x = event.clientX,
                 start_scroll = scroller.scrollLeft,
-                samples = [];
-            
+                samples = [ [ event.timeStamp, event.clientX ] ];
+
             let dragging = false;
-            
+
+            function begin_drag() {
+                dragging = true;
+                // x's scroll snap would pull the carousel back to a photo, smooth scrolling would lag behind the mouse.
+                // snap stays off afterwards, so the carousel keeps the position it was dragged to.
+                scroller.style.scrollSnapType = 'none';
+                scroller.style.scrollBehavior = 'auto';
+                d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
+            } // end of begin_drag()
+
             function on_move( event ) {
                 const dx = event.clientX - start_x;
-                
-                if ( ( ! dragging ) && ( Math.abs( dx ) <= DRAG_THRESHOLD ) ) {
-                    return;
-                }
+
                 if ( ! dragging ) {
-                    dragging = true;
-                    // x's scroll snap would pull the carousel back to a photo, smooth scrolling would lag behind the mouse.
-                    // snap stays off afterwards, so the carousel keeps the position it was dragged to.
-                    scroller.style.scrollSnapType = 'none';
-                    scroller.style.scrollBehavior = 'auto';
-                    d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
+                    if ( Math.abs( dx ) <= DRAG_THRESHOLD ) {
+                        return;
+                    }
+                    begin_drag();
                 }
                 scroller.scrollLeft = start_scroll - dx;
                 samples.push( [ event.timeStamp, event.clientX ] );
@@ -5144,16 +5160,16 @@ function initialize( user_options ) {
                     samples.shift();
                 }
             } // end of on_move()
-            
+
             function on_up( event ) {
                 w.removeEventListener( 'mousemove', on_move, true );
                 w.removeEventListener( 'mouseup', on_up, true );
-                
+
                 if ( ! dragging ) {
                     return;
                 }
                 d.documentElement.classList.remove( SCRIPT_NAME + '_carousel_dragging' );
-                
+
                 // the click that ends a drag is not a photo click
                 const swallow_click = ( event ) => {
                     event.preventDefault();
@@ -5162,49 +5178,53 @@ function initialize( user_options ) {
                 };
                 w.addEventListener( 'click', swallow_click, { capture : true, once : true } );
                 setTimeout( () => w.removeEventListener( 'click', swallow_click, true ), 0 );
-                
+
                 // fling: glide on with the speed of the last moves, unless the mouse rested before it was let go
                 const
                     first = samples[ 0 ],
                     last = samples[ samples.length - 1 ];
-                
-                if ( ( ! first ) || ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) ) {
+
+                if ( ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) ) {
                     return;
                 }
-                let velocity = Math.max( -MAX_VELOCITY, Math.min( MAX_VELOCITY, ( last[ 1 ] - first[ 1 ] ) / Math.max( 1, last[ 0 ] - first[ 0 ] ) ) ),
-                    previous_time = null,
-                    frame = 0;
-                
-                const glide = ( time ) => {
+                let velocity = ( last[ 1 ] - first[ 1 ] ) / Math.max( 1, last[ 0 ] - first[ 0 ] ),
+                    previous_time = null;
+
+                if ( grabbed && ( 0 < velocity * grabbed.velocity ) ) {
+                    velocity += grabbed.velocity; // flicked again the same way: keep the speed it had
+                }
+                velocity = Math.max( -MAX_VELOCITY, Math.min( MAX_VELOCITY, velocity ) );
+
+                const current = { scroller, velocity, frame : 0 };
+
+                const step = ( time ) => {
                     if ( previous_time !== null ) {
                         const dt = Math.min( 50, time - previous_time );
-                        
-                        scroller.scrollLeft -= velocity * dt;
-                        velocity *= Math.pow( FRICTION, dt / 16 );
+
+                        scroller.scrollLeft -= current.velocity * dt;
+                        current.velocity *= Math.pow( FRICTION, dt / 16 );
                     }
                     previous_time = time;
-                    if ( Math.abs( velocity ) < 0.02 ) {
-                        stop_glide = null;
+                    if ( Math.abs( current.velocity ) < 0.02 ) {
+                        glide = null;
                         return;
                     }
-                    frame = w.requestAnimationFrame( glide );
+                    current.frame = w.requestAnimationFrame( step );
                 };
-                stop_glide = () => {
-                    w.cancelAnimationFrame( frame );
-                    stop_glide = null;
-                };
-                frame = w.requestAnimationFrame( glide );
+                glide = current;
+                current.frame = w.requestAnimationFrame( step );
             } // end of on_up()
-            
+
+            if ( grabbed ) {
+                begin_drag();
+            }
             w.addEventListener( 'mousemove', on_move, true );
             w.addEventListener( 'mouseup', on_up, true );
         }, true );
-        
+
         // a wheel or trackpad scroll takes over from a glide
         d.addEventListener( 'wheel', () => {
-            if ( stop_glide ) {
-                stop_glide();
-            }
+            stop_glide();
         }, { capture : true, passive : true } );
     } // end of start_carousel_drag()
     
