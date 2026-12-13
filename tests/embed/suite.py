@@ -320,4 +320,5 @@ async def main():
     sys.exit(1 if failed else 0)
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')  # arrows and ellipses in check names on a windows console
     asyncio.run(main())
