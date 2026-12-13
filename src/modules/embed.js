@@ -1,14 +1,14 @@
-// ── embed: copy link copies an embed link (fixupx, fxtwitter, vxtwitter, …) ─
+// ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
 // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-// in sync with xembed 1.0.2
+// in sync with xembed 1.0.4
 defineModule((() => {
   const DOMAINS = [
-    ['fixupx.com', 'fixupx.com (fxembed)'],
-    ['fxtwitter.com', 'fxtwitter.com (fxembed)'],
     ['vxtwitter.com', 'vxtwitter.com'],
+    ['fixupx.com', 'fixupx.com (fxembed)'],
+    ['o.fixupx.com', 'o.fixupx.com (fxembed, old embed)'],
     ['custom', 'custom…'],
   ];
-  const DEFAULTS = { domain: 'fixupx.com', custom: '', shareMenu: true, button: false, ctrlC: true, toast: true, photo: true };
+  const DEFAULTS = { domain: 'vxtwitter.com', custom: '', shareMenu: true, button: false, ctrlC: true, toast: true, photo: true };
 
   /** "fixupx.com" from "https://FixupX.com/foo"; '' if it doesn't look like a host name */
   function cleanDomain(value) {

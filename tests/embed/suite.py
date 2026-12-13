@@ -20,7 +20,7 @@ def check(name, ok, info=''):
     R.append((name, bool(ok)))
     print(('PASS ' if ok else 'FAIL ') + name + (('  [' + str(info) + ']') if info != '' else ''), flush=True)
 
-def fx(user, id, extra='', domain='fixupx.com'): return f'https://{domain}/{user}/status/{id}{extra}'
+def fx(user, id, extra='', domain='vxtwitter.com'): return f'https://{domain}/{user}/status/{id}{extra}'
 
 # runs before the userscript, at document start: stand-ins for the userscript manager and the clipboard
 SHIMS = r"""(() => {
@@ -106,7 +106,7 @@ async def layout_checks(p, layout):
           got == [['gm', fx('nasa', '1001')]] and await xtoast(pg) == 0, got)
     check(f'{T}3 share menu: closed after copying', not await menu_open(pg))
     got = await toast(pg)
-    check(f'{T}4 toast names the domain', got == 'Copied fixupx.com link', got)
+    check(f'{T}4 toast names the domain', got == 'Copied vxtwitter.com link', got)
 
     await share(pg, layout, '#t1002')
     await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
@@ -192,10 +192,10 @@ async def viewer(p):
         await b.close()
 
 async def domains(p):
-    cases = ((cfg(domain='vxtwitter.com'), 'vxtwitter.com', 'D1 preset domain'),
+    cases = ((cfg(domain='o.fixupx.com'), 'o.fixupx.com', 'D1 preset domain'),
              (cfg(domain='custom', custom='g.fixupx.com'), 'g.fixupx.com', 'D2 custom domain'),
-             (cfg(domain='custom', custom='not a host'), 'fixupx.com', 'D3 an invalid custom domain falls back to fixupx.com'),
-             (cfg(domain='retired.example'), 'fixupx.com', 'D4 a saved preset that was taken out of the list falls back to fixupx.com'))
+             (cfg(domain='custom', custom='not a host'), 'vxtwitter.com', 'D3 an invalid custom domain falls back to vxtwitter.com'),
+             (cfg(domain='retired.example'), 'vxtwitter.com', 'D4 a saved preset that was taken out of the list falls back to vxtwitter.com'))
     for query, domain, tag in cases:
         b, pg, st = await setup(p, 'old', query=query)
         await pg.focus('#t1001'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
@@ -216,7 +216,7 @@ async def settings(p):
     names = await ev(pg, '() => window.__menu.map((m) => m.name)')
     check('S1 settings: one menu command, "settings"', names == ['settings'], names)
     got = await open_panel()
-    defaults = {'domain': 'fixupx.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'ctrlC': True, 'toast': True}
+    defaults = {'domain': 'vxtwitter.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'ctrlC': True, 'toast': True}
     check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
     check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xt-panel').getBoundingClientRect(), h = document.querySelector('.xt-panel header').getBoundingClientRect();
