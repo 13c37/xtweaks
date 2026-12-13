@@ -1,14 +1,17 @@
-// ── embed: copy link copies an embed link (fixupx, fxtwitter, vxtwitter, …) ─
+// ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
 // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-// in sync with xembed 1.0.2
+// in sync with xembed 1.0.4
 defineModule((() => {
   const DOMAINS = [
+    ['vxtwitter.com', 'vxtwitter.com (vxtwitter)'],
+    ['fixvx.com', 'fixvx.com (vxtwitter)'],
     ['fixupx.com', 'fixupx.com (fxembed)'],
-    ['fxtwitter.com', 'fxtwitter.com (fxembed)'],
-    ['vxtwitter.com', 'vxtwitter.com'],
+    ['o.fixupx.com', 'o.fixupx.com (fxembed, old embed)'],
+    ['g.fixupx.com', 'g.fixupx.com (fxembed, gallery)'],
+    ['d.fixupx.com', 'd.fixupx.com (fxembed, media only)'],
     ['custom', 'custom…'],
   ];
-  const DEFAULTS = { domain: 'fixupx.com', custom: '', shareMenu: true, button: false, ctrlC: true, toast: true, photo: true };
+  const DEFAULTS = { domain: 'vxtwitter.com', custom: '', shareMenu: true, button: false, ctrlC: true, toast: true, photo: true };
 
   /** "fixupx.com" from "https://FixupX.com/foo"; '' if it doesn't look like a host name */
   function cleanDomain(value) {
@@ -24,7 +27,7 @@ defineModule((() => {
     fields: [
       ['link', [
         ['domain', 'embed domain', DOMAINS],
-        ['custom', 'custom domain', 'text:d.fixupx.com', 'used when embed domain is custom, e.g. g.fixupx.com (gallery) or d.fixupx.com (media only)'],
+        ['custom', 'custom domain', 'text:d.fixupx.com', 'used when embed domain is custom, e.g. m.fixupx.com (mosaic) or t.fixupx.com (text only)'],
         ['photo', 'keep the photo number', 'switch', 'from the photo viewer, link /photo/2 instead of the whole post'],
       ]],
       ['copy with', [
