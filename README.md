@@ -96,6 +96,11 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.5
+
+- photo viewer: <kbd>c</kbd> shows `[c]copying…` in amber the moment you press it, so you can switch away while the photo is copied.
+- photo viewer: pressing <kbd>c</kbd> right after opening the viewer no longer fails: it waits for the photo, and extra presses while a copy runs are ignored.
+
 ### 0.3.4
 
 - photo viewer: a photo of a post shared in direct messages opens the viewer too.
