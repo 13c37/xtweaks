@@ -26,7 +26,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### modules
 
-- one tweak = one file `src/modules/<id>.js` that calls `defineModule({ id, name, hint, defaults, fields, load, clean, sync, start })` (documented in `src/core.js`).
+- one tweak = one file `src/modules/<id>.js` that calls `defineModule({ id, name, hint, defaults, fields, load, clean, sync, helper, start })` (documented in `src/core.js`).
 - `id` is the storage key (`GM_getValue(id)`) and the css prefix (`xt-<id>-…`): never rename it, users' settings live under it. exception: the viewer keeps twOpenOriginalImage's own dom and css names (see [docs/decisions.md](docs/decisions.md)).
 - everything a module does happens inside `start(settings)`; nothing at load time. the core starts each module in its own `try`, so one broken module can't take the others down.
 - a module returns `{ refresh }` when saved settings should apply without a reload; without it, closing the panel after a change asks for a reload.
