@@ -6,7 +6,7 @@
 - modules: **embed** (port of xembed 1.0.5), **save** (port of xsave 1.6.1) and **viewer** (port of twOpenOriginalImage 0.1.56, settings in the shared panel), each with its checks in `tests/<module>/`.
 - ci: build check, `node --check`, one playwright suite per module, actionlint. `release.yml` releases every new `@version` (0.1.0 first).
 - released as 0.3.4, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
-- last recorded real-browser check by the maintainer: 0.1.1 on helium + violentmonkey, both layouts; none recorded for 0.3.x yet.
+- last recorded real-browser check by the maintainer: 0.3.x works (reported 2026-12-13); before that 0.1.1 on helium + violentmonkey, both layouts.
 
 ## next
 
