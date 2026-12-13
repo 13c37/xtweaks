@@ -62,7 +62,7 @@ published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). 
 
 ### demo
 
-`docs/demo.webp` (one take: photo viewer, embed link, download button) is a real capture from a normal browser on x's new layout, dark theme. xembed and xsave use crops of the same take, so the set reads as one. `docs/settings.webp` is the panel rendered from the viewer test page (`fixture_new.html`, dark, 600 px panel, page content hidden, 720 px wide webp), so it can be redone whenever the panel changes.
+`docs/demo.webp` (one take: photo viewer, embed link, download button) and `docs/settings.webp` are real captures from a normal browser on x's new layout, dark theme, cut from one screen recording. xembed and xsave use crops of the same take, so the set reads as one.
 
 - real captures only, no mock pages. artwork in the demo is credited under it.
 - animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). 15 fps, keep each file under 5 mb.
