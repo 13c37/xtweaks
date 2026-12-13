@@ -14,7 +14,7 @@ small tweaks for x (twitter) in one userscript, each with its own switch in one 
 
 | tweak | what it does | also as a single script |
 |---|---|---|
-| **embed links** | x's **copy link** copies `https://vxtwitter.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (vxtwitter.com, fixvx.com, fixupx.com and its variants, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
+| **embed links** | x's **copy link** copies `https://vxtwitter.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (vxtwitter.com, fixupx.com, o.fixupx.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
 | **download button** | one download button per post with media: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
 | **photo viewer** | click a photo to see all photos of the post in original size, one below the other: <kbd>j</kbd> / <kbd>k</kbd> to step through, download one or all, zip, copy as png. drag photo carousels with the mouse | [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
 
@@ -38,7 +38,7 @@ share → **copy embed link** on any post, then paste it into discord.
 
 | setting | default | what it does |
 |---|---|---|
-| embed domain | vxtwitter.com | the domain links are copied with: vxtwitter.com, fixvx.com ([vxtwitter](https://github.com/dylanpdx/BetterTwitFix)), fixupx.com, o.fixupx.com (old embed), g.fixupx.com (gallery), d.fixupx.com (media only) ([fxembed](https://github.com/FxEmbed/FxEmbed)) or custom |
+| embed domain | vxtwitter.com | the domain links are copied with: vxtwitter.com ([vxtwitter](https://github.com/dylanpdx/BetterTwitFix)), fixupx.com, o.fixupx.com (old embed) ([fxembed](https://github.com/FxEmbed/FxEmbed)) or custom |
 | custom domain | empty | used when embed domain is custom. a pasted url is cut down to its host; anything that isn't a host name falls back to vxtwitter.com |
 | keep the photo number | on | from the photo viewer, link `/photo/n` so discord shows that photo |
 | share menu: copy link | on | turns x's copy link into copy embed link |
@@ -98,7 +98,7 @@ changed viewer settings apply after reloading x.
 
 ### 0.3.2
 
-- embed links: vxtwitter.com is the new default, since fxembed's discord embeds are broken right now; new presets fixvx.com, o.fixupx.com, g.fixupx.com and d.fixupx.com, fxtwitter.com is gone from the list, from xembed 1.0.4
+- embed links: vxtwitter.com is the new default, since fxembed's discord embeds are broken right now; new preset o.fixupx.com, fxtwitter.com is gone from the list, from xembed 1.0.4
 
 ### 0.3.1
 

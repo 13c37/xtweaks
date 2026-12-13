@@ -273,12 +273,9 @@
   // in sync with xembed 1.0.4
   defineModule((() => {
     const DOMAINS = [
-      ['vxtwitter.com', 'vxtwitter.com (vxtwitter)'],
-      ['fixvx.com', 'fixvx.com (vxtwitter)'],
+      ['vxtwitter.com', 'vxtwitter.com'],
       ['fixupx.com', 'fixupx.com (fxembed)'],
       ['o.fixupx.com', 'o.fixupx.com (fxembed, old embed)'],
-      ['g.fixupx.com', 'g.fixupx.com (fxembed, gallery)'],
-      ['d.fixupx.com', 'd.fixupx.com (fxembed, media only)'],
       ['custom', 'custom…'],
     ];
     const DEFAULTS = { domain: 'vxtwitter.com', custom: '', shareMenu: true, button: false, ctrlC: true, toast: true, photo: true };
@@ -297,7 +294,7 @@
       fields: [
         ['link', [
           ['domain', 'embed domain', DOMAINS],
-          ['custom', 'custom domain', 'text:d.fixupx.com', 'used when embed domain is custom, e.g. m.fixupx.com (mosaic) or t.fixupx.com (text only)'],
+          ['custom', 'custom domain', 'text:d.fixupx.com', 'used when embed domain is custom, e.g. g.fixupx.com (gallery) or d.fixupx.com (media only)'],
           ['photo', 'keep the photo number', 'switch', 'from the photo viewer, link /photo/2 instead of the whole post'],
         ]],
         ['copy with', [
