@@ -198,7 +198,7 @@ async def buttons(pg):
     """post id → [hover label, state, hidden, sits last in an action bar marked data-xt-save]"""
     got = await ev(pg, """() => [...document.querySelectorAll('.xt-save-btn')].map((b) => {
         const bar = b.parentElement;
-        return [b.closest('article').id.slice(1), b.title, b.dataset.state, b.hidden,
+        return [b.closest('article')?.id.slice(1) ?? 'viewer', b.title, b.dataset.state, b.hidden,
                 bar.getAttribute('role') === 'group' && bar.lastElementChild === b && 'xtSave' in bar.dataset];
     })""")
     return got
@@ -342,6 +342,62 @@ async def new_layout(p):
     got = by_post(await buttons(pg)).get(P['nasa']['id'])
     check('B10 x-web: recycled into a post without media hides the button', got is not None and got[2] is True, got)
     check('B11 x-web: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+VIEWER = '[aria-label="Media Viewer"] .xt-save-btn, [aria-modal=true] .xt-save-btn'
+
+async def viewer_btn(pg):
+    """[hover label, state, hidden, sits last in its row, right after share (new layout)] of the media viewer's button"""
+    return await ev(pg, f"""() => {{ const b = document.querySelector('{VIEWER}'); if (!b) return null;
+        const prev = b.previousElementSibling;
+        return [b.title, b.dataset.state, b.hidden, b.parentElement.lastElementChild === b && 'xtSave' in b.parentElement.dataset,
+                !!prev?.querySelector('[data-engagement-action="share"], [aria-label="Share post"]')]; }}""")
+
+async def viewer_settle(pg, t=8000):
+    try:
+        await pg.wait_for_function(f"() => document.querySelector('{VIEWER}').dataset.state !== 'loading'", timeout=t)
+    except PlaywrightTimeoutError:
+        pass
+
+async def viewer(p):
+    b, pg, st = await setup(p, 'new')
+    before = len(await buttons(pg))
+    await ev(pg, f"() => window.__openViewer('{P['vic']['id']}', 'video')"); await pg.wait_for_timeout(300)
+    got = await viewer_btn(pg)
+    check('V1 media viewer: one button in the row under the video, right after share', got == ['Download video', 'idle', False, True, True] and len(await buttons(pg)) == before + 1, got)
+    look = await ev(pg, f"""() => {{ const b = document.querySelector('{VIEWER}');
+        return [getComputedStyle(b.querySelector('svg')).width, getComputedStyle(b).height, getComputedStyle(b).color]; }}""")
+    check("V2 media viewer: icon size, hit area and colour copied from share", look == ['20px', '40px', 'rgb(153, 153, 153)'], look)
+    await pg.click(VIEWER, timeout=3000); await viewer_settle(pg)
+    got = await downloads(pg)
+    check('V3 media viewer: clickable through the row\'s pointer-events-none wrappers, downloads the video',
+          got == [dl(best_video('vic1'), name('vic', 1, 'mp4'))], got)
+    await ev(pg, f"() => window.__openViewer('{P['spacex']['id']}', 'photo')"); await pg.wait_for_timeout(300)
+    got = await viewer_btn(pg)
+    check('V4 media viewer: moving to another post resets the button (photo route)', got == ['Download 4 images', 'idle', False, True, True], got)
+    await pg.click(VIEWER); await viewer_settle(pg)
+    got = [d['name'] for d in await downloads(pg)]
+    check("V5 media viewer: downloads the post in the url", got == [name('spacex', n, e) for n, e in ((1, 'jpg'), (2, 'jpg'), (3, 'png'), (4, 'jpg'))], got)
+    await ev(pg, f"() => window.__openViewer('{P['emb']['id']}', 'photo')"); await pg.wait_for_timeout(300)
+    await pg.click(VIEWER); await viewer_settle(pg)
+    got = await downloads(pg)
+    check('V6 media viewer: a post opened without captured media is looked up through the embed api',
+          got == [dl(orig('emb1'), name('emb', 1, 'jpg')), dl(orig('emb2'), name('emb', 2, 'jpg'))], got)
+    await ev(pg, 'window.__closeViewer()'); await pg.wait_for_timeout(300)
+    check('V7 media viewer: closing leaves the timeline buttons as they were', len(await buttons(pg)) == before and await viewer_btn(pg) is None)
+    check('V8 media viewer: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    b, pg, st = await setup(p, 'old')
+    await ev(pg, f"() => window.__openViewer('{P['vic']['id']}', 'video')"); await pg.wait_for_timeout(300)
+    got = await viewer_btn(pg)
+    look = await ev(pg, f"() => {{ const b = document.querySelector('{VIEWER}'); return b && [getComputedStyle(b.querySelector('svg')).width, getComputedStyle(b).color]; }}")
+    check('V9 old layout media viewer: button last in the modal\'s action bar, after share, styled like it',
+          got == ['Download video', 'idle', False, True, True] and look == ['18px', 'rgb(239, 243, 244)'], (got, look))
+    await pg.click(VIEWER); await viewer_settle(pg)
+    got = await downloads(pg)
+    check('V10 old layout media viewer: downloads the video', got == [dl(best_video('vic1'), name('vic', 1, 'mp4'))], got)
+    check('V11 old layout media viewer: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
 async def fallbacks(p):
@@ -515,7 +571,7 @@ async def second_copy(p):
 
 async def main():
     async with async_playwright() as p:
-        for part in (old_layout, new_layout, fallbacks, settings, gifs, modules, second_copy):
+        for part in (old_layout, new_layout, viewer, fallbacks, settings, gifs, modules, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

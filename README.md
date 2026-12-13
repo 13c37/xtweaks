@@ -15,7 +15,7 @@ small tweaks for x (twitter) in one userscript, each with its own switch in one 
 | tweak | what it does | also as a single script |
 |---|---|---|
 | **embed links** | x's **copy link** copies `https://vxtwitter.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (vxtwitter.com, fixupx.com, o.fixupx.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
-| **download button** | one download button per post with media: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
+| **download button** | one download button per post with media and in the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
 | **photo viewer** | click a photo to see all photos of the post in original size, one below the other: <kbd>j</kbd> / <kbd>k</kbd> to step through, download one or all, zip, copy as png. drag photo carousels with the mouse | [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
 
 want only one tweak? the single scripts stay maintained.
@@ -48,7 +48,7 @@ share → **copy embed link** on any post, then paste it into discord.
 
 ### download button
 
-click the download button in the action bar of a post.
+click the download button in the action bar of a post, or next to share when a video or photo is open full screen.
 
 | setting | default | what it does |
 |---|---|---|
@@ -95,6 +95,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.3.6
+
+- save: the download button also shows in x's media viewer (a video or photo opened full screen), next to share, and saves that post's media.
 
 ### 0.3.5
 

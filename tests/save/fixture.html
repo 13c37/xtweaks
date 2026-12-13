@@ -6,6 +6,9 @@ article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid
 [role=group] button:not(.xt-save-btn){all:unset;display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center}
 [role=group] button:not(.xt-save-btn) svg{width:20px;height:20px;color:rgb(83, 100, 113);fill:currentColor}
 img,video{width:120px;height:80px;object-fit:cover;background:#ccc}
+[aria-modal=true]{position:fixed;inset:0;background:rgba(0,0,0,.9)}
+[aria-modal=true] [role=group] button:not(.xt-save-btn){width:34px;height:34px}
+[aria-modal=true] [role=group] button:not(.xt-save-btn) svg{width:18px;height:18px;color:rgb(239, 243, 244)}
 [role=link]{display:block;border:1px solid #cfd9de;border-radius:12px;padding:6px;margin:6px 0}
 </style></head>
 <body><div id="react-root"><main role="main"><section aria-label="Timeline: Your Home Timeline"><div id="timeline"></div></section></main></div>
@@ -37,6 +40,13 @@ document.addEventListener('click', (e) => { const a = e.target.closest('article'
     x.open('GET', '/i/api/graphql/q2/TweetDetail?variables=%7B%7D');
     x.onload = () => timeline.insertAdjacentHTML('beforeend', posts.filter((p) => p.late).map(post).join(''));
     x.send();
+  };
+  // media viewer: a modal with the media and an action bar of its own, outside any article
+  window.__openViewer = (id, kind = 'video') => {
+    const p = posts.find((q) => q.id === id);
+    history.pushState(null, '', `/${p.user}/status/${p.id}/${kind}/1`);
+    document.getElementById('layers')?.remove();
+    document.body.insertAdjacentHTML('beforeend', `<div id="layers"><div aria-modal="true" role="dialog"><div>${media(p.media)}</div>${actions()}</div></div>`);
   };
   window.__ready = true;
 })();

@@ -10,6 +10,12 @@ article article{width:auto}
 [role=group] button:not(.xt-save-btn){all:unset;display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center}
 [role=group] button:not(.xt-save-btn) svg{width:22px;height:22px;color:rgb(113, 118, 123);fill:currentColor}
 img,video{width:120px;height:80px;object-fit:cover;background:#333}
+.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.flex{display:flex}
+[aria-label="Media Viewer"]{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;flex-direction:column;justify-content:flex-end}
+.viewer-row{max-width:600px;width:100%;margin:0 auto}
+.viewer-row [role=group]{justify-content:space-between;height:48px;gap:4px}
+.viewer-row [role=group] button:not(.xt-save-btn){width:40px;height:40px;cursor:pointer}
+.viewer-row [role=group] button:not(.xt-save-btn) svg{width:20px;height:20px;color:rgb(153, 153, 153)}
 </style></head>
 <body><div id="timeline"></div>
 <!--ssr-->
@@ -60,6 +66,27 @@ document.addEventListener('click', (e) => { const a = e.target.closest('article'
     article.querySelector('p').textContent = `post ${p.id}`;
     article.querySelector('.media').innerHTML = media(p.media);
   };
+  // media viewer (/user/status/id/video/1 or /photo/1): a modal whose action row sits under the media, outside any
+  // article, in wrappers that let clicks through to the media (pointer-events-none) except on the actions themselves
+  const viewerRow = () => {
+    const act = (a) => `<div class="flex min-w-0 flex-1"><div class="pointer-events-auto flex"><div class="min-w-0 flex-1" data-engagement-action="${a}">
+      <button class="x-engagement-button"><span class="x-engagement-pill h-10">${icon}</span></button></div></div></div>`;
+    return `<div class="mx-auto w-full max-w-[600px] px-4 viewer-row" data-theme="dark"><div role="group" class="flex h-12 items-center justify-between gap-1 px-3">
+      ${act('reply')}${act('retweet')}${act('like')}<a aria-label="7 views. View post analytics" href="#">7</a>
+      <div class="pointer-events-auto flex"><button data-engagement-action="share" aria-label="Share"><span class="x-engagement-pill h-10">${icon}</span></button></div></div></div>`;
+  };
+  window.__openViewer = (id, kind = 'video') => {
+    const p = posts.find((q) => q.id === id);
+    history.pushState(null, '', `/${p.user}/status/${p.id}/${kind}/1`);
+    let dialog = document.querySelector('[aria-label="Media Viewer"]');
+    if (!dialog) {
+      document.body.insertAdjacentHTML('beforeend', `<div id="layers"><div role="dialog" data-slot="xds-modal-surface" aria-label="Media Viewer">
+        <div class="stage">${media(p.media)}</div><div class="pointer-events-none"><div class="pointer-events-none">${viewerRow()}</div></div></div></div>`);
+    } else {
+      dialog.querySelector('.stage').innerHTML = media(p.media);
+    }
+  };
+  window.__closeViewer = () => { history.pushState(null, '', '/home'); document.getElementById('layers')?.remove(); };
   window.__ready = true;
 })();
 </script></body></html>
