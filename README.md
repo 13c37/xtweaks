@@ -96,6 +96,10 @@ changed viewer settings apply after reloading x.
 
 ## changelog
 
+### 0.3.3
+
+- settings panel: laid out like x's own dialogs, close on the left, title, save on the right. version and the github link moved to the footer, the duplicate close and save buttons are gone
+
 ### 0.3.2
 
 - embed links: vxtwitter.com is the new default, since fxembed's discord embeds are broken right now; new preset o.fixupx.com, fxtwitter.com is gone from the list, from xembed 1.0.4

@@ -208,7 +208,7 @@ async def settings(p):
     b, pg, st = await setup(p, 'new')
     panel = """() => { const o = document.querySelector('.xt-overlay'); if (!o) return null;
         const v = Object.fromEntries([...o.querySelectorAll('[data-key^=embed]')].map((i) => [i.dataset.key.replace(/^embed\\.?/, '') || 'on', i.type === 'checkbox' ? i.checked : i.value]));
-        return { ...v, dark: o.firstElementChild.classList.contains('xt-dark'), version: o.querySelector('header span').textContent,
+        return { ...v, dark: o.firstElementChild.classList.contains('xt-dark'), version: o.querySelector('.xt-meta').textContent,
                  scheme: getComputedStyle(o.firstElementChild).colorScheme }; }"""
     async def open_panel():
         await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
@@ -218,7 +218,7 @@ async def settings(p):
     got = await open_panel()
     defaults = {'domain': 'vxtwitter.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'ctrlC': True, 'toast': True}
     check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
-    check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
+    check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST · github', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xt-panel').getBoundingClientRect(), h = document.querySelector('.xt-panel header').getBoundingClientRect();
         return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2,
                  header: h.height > 30 && h.top >= r.top, custom: document.querySelector('.xt-overlay input[type=text]').disabled }; }""")
@@ -248,7 +248,7 @@ async def settings(p):
     check('S10 settings: kept after a reload', got and {k: got[k] for k in saved} == saved, got)
     await pg.click('.xt-overlay button:text("reset to defaults")')
     got = await ev(pg, panel)
-    await pg.click('.xt-overlay .xt-secondary'); await pg.wait_for_timeout(50)
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(50)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")
     check('S11 settings: reset refills the form, close without save keeps the stored values',
           {k: got[k] for k in defaults} == defaults and stored == saved and await ev(pg, panel) is None, (got, stored))

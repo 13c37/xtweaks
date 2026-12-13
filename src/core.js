@@ -152,16 +152,16 @@ function openSettings() {
 
   const overlay = h('div', { className: 'xt-overlay', onclick: (e) => { if (e.target === overlay) close(); } },
     h('div', { className: `xt-panel${isDark() ? ' xt-dark' : ''}`, role: 'dialog', ariaLabel: 'xtweaks settings' },
+      // laid out like x's own dialogs: close on the left, title, the main action on the right
       h('header', {},
+        h('button', { type: 'button', className: 'xt-x', ariaLabel: 'close', title: 'close', onclick: close }),
         h('h2', { textContent: 'xtweaks' }),
-        h('span', { textContent: `v${GM_info.script.version}` }),
-        h('span', { className: 'xt-by' }, 'by ', h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: '13c37', title: 'xtweaks on github' })),
-        button('×', 'xt-x', close)),
+        button('save', 'xt-primary', save)),
       h('main', {}, ...MODULES.map(section)),
       h('footer', {},
-        button('reset to defaults', 'xt-link xt-reset', () => fill((mod) => mod.defaults, () => true)),
-        button('save', 'xt-primary', save),
-        button('close', 'xt-secondary', close))));
+        h('span', { className: 'xt-meta' }, `v${GM_info.script.version} · `,
+          h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: 'github', title: 'xtweaks on github' })),
+        button('reset to defaults', 'xt-link xt-reset', () => fill((mod) => mod.defaults, () => true)))));
   // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
   const theme = new MutationObserver(() => overlay.firstChild.classList.toggle('xt-dark', isDark()));
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -187,11 +187,11 @@ const CORE_CSS = `
     background: var(--bg); color: var(--fg); border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
   .xt-panel.xt-dark { color-scheme: dark; --bg: #000; --fg: #e7e9ea; --muted: #71767b; --line: #333639; box-shadow: 0 0 0 1px #333639, 0 8px 28px rgba(0, 0, 0, .5); }
   .xt-panel * { box-sizing: border-box; font: inherit; color: inherit; }
-  .xt-panel header, .xt-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--bg); }
-  .xt-panel header { top: 0; border-bottom: 1px solid var(--line); }
-  .xt-panel footer { bottom: 0; border-top: 1px solid var(--line); }
+  .xt-panel header, .xt-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px;
+    background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); }
+  .xt-panel header { top: 0; height: 53px; padding: 0 16px 0 12px; }
+  .xt-panel footer { bottom: 0; padding: 12px 20px; }
   .xt-panel h2 { margin: 0; font-size: 20px; font-weight: 800; }
-  .xt-panel header span { color: var(--muted); font-size: 13px; }
   .xt-panel main { padding: 0 20px; }
   .xt-module { padding: 8px 0 12px; }
   .xt-module + .xt-module { border-top: 1px solid var(--line); }
@@ -220,11 +220,16 @@ const CORE_CSS = `
   .xt-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
   .xt-panel .xt-token { padding: 3px 10px; border: 1px solid var(--line); border-radius: 9999px; color: var(--fg); font-size: 13px; }
   .xt-panel .xt-token:hover { border-color: var(--accent); color: var(--accent); }
-  .xt-panel footer .xt-reset { margin-right: auto; color: #f4212e !important; }
-  .xt-panel .xt-by a { color: var(--accent); font-weight: 700; text-decoration: none; }
-  .xt-panel .xt-by a:hover { text-decoration: underline; }
-  .xt-x { margin-left: auto; font-size: 26px !important; line-height: 1 !important; padding: 0 4px; }
-  .xt-primary, .xt-secondary { padding: 8px 20px; border-radius: 9999px; font-weight: 700 !important; }
-  .xt-primary { background: var(--fg) !important; color: var(--bg) !important; }
-  .xt-secondary { border: 1px solid var(--line) !important; }
+  .xt-panel footer .xt-reset { margin-left: auto; color: #f4212e !important; }
+  .xt-meta { color: var(--muted); font-size: 14px; }
+  .xt-panel .xt-meta a { color: inherit; text-decoration: none; }
+  .xt-panel .xt-meta a:hover { text-decoration: underline; }
+  /* round icon button, the cross drawn in css: no svg markup for x's trusted types */
+  .xt-panel .xt-x { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; transition: background-color .2s; }
+  .xt-panel .xt-x:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .xt-x::before, .xt-x::after { content: ""; position: absolute; top: 17px; left: 9px; width: 18px; height: 2px; border-radius: 1px;
+    background: var(--fg); transform: rotate(45deg); }
+  .xt-x::after { transform: rotate(-45deg); }
+  .xt-primary { margin-left: auto; padding: 8px 16px; border-radius: 9999px; font-weight: 700 !important;
+    background: var(--fg) !important; color: var(--bg) !important; }
 `;
