@@ -215,6 +215,11 @@ async def new_client(p):
     check('J1 status page: key v opens the opened post', got==['222_1'] and info==['https://x.com/spacex/status/222','SpaceX','spacex'], (got,info))
     bg=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');return h&&getComputedStyle(h).backgroundColor}}")
     check('J2 status page: light mode bar is white', got==['222_1'] and bg=='rgb(255, 255, 255)', bg)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');window.__lbls=[];new MutationObserver(()=>__lbls.push(e.textContent+(e.dataset.result=='busy'?' '+getComputedStyle(e).color:''))).observe(e,{{childList:true,subtree:true,characterData:true}})}}")
+    await pg.keyboard.press('c'); await pg.wait_for_timeout(1500)
+    seq=await ev(pg,"()=>__lbls")
+    check('J8 light bar: [c]copying… in the darker amber, then [c]copied', seq[:2]==['[c]copying… rgb(179, 128, 0)','[c]copied'], seq)
     check('J3 status page: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
@@ -222,6 +227,7 @@ async def new_client(p):
     b,ctx,pg,st=await setup(p,**new)
     await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
     await pg.click(photo('/nasa/status/111/photo/1')); await shown(pg,2)
+    await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');window.__lbls=[];new MutationObserver(()=>__lbls.push(e.textContent+(e.dataset.result=='busy'?' '+getComputedStyle(e).color:''))).observe(e,{{childList:true,subtree:true,characterData:true}})}}")
     await pg.keyboard.press('c')
     try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
     except PlaywrightTimeoutError: pass
@@ -230,7 +236,23 @@ async def new_client(p):
       const bmp=await createImageBitmap(await it.getType('image/png'));return [bmp.width,bmp.height]}""")
     check('P1 new client: key c copies the current photo as png', clip==[1600,2000], clip)
     check('P2 new client: bar shows [c]copied', lbl=='[c]copied', lbl)
+    seq=await ev(pg,"()=>__lbls")
+    check('P4 new client: bar says [c]copying… the moment c is pressed, in yellow on the dark bar, then [c]copied', seq[:2]==['[c]copying… rgb(255, 212, 0)','[c]copied'], seq)
     check('P3 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    # ---- P5: c spammed while the viewer is still opening must not fail ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await ev(pg,f"()=>{{window.__lbls=[];let l=null;setInterval(()=>{{const e=document.querySelector('{HD} .help-copy');const t=e&&e.textContent;if(t&&t!==l){{__lbls.push(t);l=t}}}},5)}}")
+    await pg.click(photo('/nasa/status/111/photo/1'))
+    for _ in range(5): await pg.keyboard.press('c')
+    try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=15000)
+    except PlaywrightTimeoutError: pass
+    await pg.wait_for_timeout(300)
+    seq=await ev(pg,"()=>__lbls")
+    clip=await ev(pg,"""async()=>{const it=(await navigator.clipboard.read())[0];if(!it||!it.types.includes('image/png'))return it?it.types:null;
+      const bmp=await createImageBitmap(await it.getType('image/png'));return [bmp.width,bmp.height]}""")
+    check('P5 c spammed while the viewer opens: copying…, then copied, never failed', '[c]copy failed' not in seq and '[c]copied' in seq and clip==[1600,2000], (seq,clip))
     await b.close()
     b,ctx,pg,st=await setup(p,path='/dave/status/777',**new)
     await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
@@ -572,6 +594,7 @@ async def main():
     await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
     await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg); await pg.wait_for_timeout(300)
     await pg.keyboard.press('j'); await pg.wait_for_timeout(700)
+    await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');window.__lbls=[];new MutationObserver(()=>__lbls.push(e.textContent+(e.dataset.result=='busy'?' '+getComputedStyle(e).color:''))).observe(e,{{childList:true,subtree:true,characterData:true}})}}")
     await pg.keyboard.press('c')
     try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
     except PlaywrightTimeoutError: pass
@@ -590,6 +613,8 @@ async def main():
     await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(800)
     txt=await ev(pg,"async()=>{try{return await navigator.clipboard.readText()}catch(e){return String(e)}}")
     check('O4 ctrl+c is left to the browser (no photo copied)', txt=='keep', txt)
+    seq=await ev(pg,"()=>__lbls")
+    check('O6 bar says [c]copying… the moment c is pressed (yellow, dark bar), then [c]copied, then [c]copy', seq[:3]==['[c]copying… rgb(255, 212, 0)','[c]copied','[c]copy'], seq)
     check('O5 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
@@ -599,6 +624,7 @@ async def main():
   return n==len(R)
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')  # labels like [c]copying… on a windows console
     IMG = prepare()
     print('testing', SCRIPT.name, re.search(r'@version\s+(\S+)', SCRIPT.read_text(encoding='utf-8')).group(1))
     sys.exit(0 if asyncio.run(main()) else 1)
