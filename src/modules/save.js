@@ -1,6 +1,6 @@
 // ── save: a download button on every post with media ───────────────────────
 // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-// in sync with xsave 1.6.1
+// in sync with xsave 1.7.0
 defineModule((() => {
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
   /** the file name parts, as buttons under the file name field */
@@ -383,15 +383,20 @@ defineModule((() => {
     // old layout: data-testid; x-web: data-engagement-action (see insin/control-panel-for-twitter "xweb:" commits)
     const LIKE_SELECTOR = '[data-testid="like"], [data-testid="unlike"], [data-engagement-action="like"]';
 
-    /** status ids in an article (own, links, quotes) → author handle seen in the dom */
+    // x's media viewer (/user/status/id/photo/n or /video/n): its action row sits under the media, outside any article
+    const VIEWER = /\/status\/\d+\/(?:photo|video)\/\d+/;
+
+    /** status ids in an article (own, links, quotes) → author handle seen in the dom; without an article, the post in the url */
     function tweetIds(article) {
       const ids = new Map();
       const add = (href) => {
         const m = STATUS.exec(href || '');
         if (m && !ids.has(m[2])) ids.set(m[2], m[1]);
       };
-      add(article.closest('[data-href]')?.getAttribute('data-href'));
-      for (const a of article.querySelectorAll('a[href*="/status/"]')) add(a.getAttribute('href'));
+      if (article) {
+        add(article.closest('[data-href]')?.getAttribute('data-href'));
+        for (const a of article.querySelectorAll('a[href*="/status/"]')) add(a.getAttribute('href'));
+      }
       if (!ids.size) add(location.pathname);
       for (const id of ids.keys()) {
         const q = quotes.get(id);
@@ -497,6 +502,7 @@ defineModule((() => {
 
     /** last resort: original-size versions of the photos shown in the post */
     function domPhotos(article) {
+      if (!article) return [];
       const [id, user] = tweetIds(article).entries().next().value || [];
       const urls = [...new Set([...article.querySelectorAll('img[src*="//pbs.twimg.com/media/"]')].map((img) => img.src))];
       return urls.map((src, i) => {
@@ -529,11 +535,11 @@ defineModule((() => {
       }
     }
 
-    function process(article) {
-      const bar = actionBar(article);
+    /** article: the post; null for the media viewer's row, which always shows media */
+    function process(article, bar = actionBar(article)) {
       if (!bar) return;
       const ids = tweetIds(article);
-      const show = !!article.querySelector(MEDIA_SELECTOR) || [...ids.keys()].some((id) => media.has(id));
+      const show = !article || !!article.querySelector(MEDIA_SELECTOR) || [...ids.keys()].some((id) => media.has(id));
       let btn = bar.querySelector(':scope > .xt-save-btn');
       if (!btn) {
         if (!show) return;
@@ -568,6 +574,10 @@ defineModule((() => {
       for (const article of document.querySelectorAll('article')) {
         if (!article.closest('[data-slot="embedded-tweet-frame"]')) process(article);
       }
+      if (!VIEWER.test(location.pathname)) return;
+      for (const like of document.querySelectorAll(LIKE_SELECTOR)) {
+        if (!like.closest('article')) process(null, like.closest('[role="group"]'));
+      }
     }
 
     new MutationObserver((mutations) => {
@@ -581,7 +591,7 @@ defineModule((() => {
     GM_addStyle(`
       .xt-save-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; align-self: center;
         width: var(--xt-save-box, 34.75px); height: var(--xt-save-box, 34.75px); border-radius: 9999px;
-        color: var(--xt-save-color, rgb(113, 118, 123)); cursor: pointer; flex: none;
+        color: var(--xt-save-color, rgb(113, 118, 123)); cursor: pointer; flex: none; pointer-events: auto;
         transition: color .2s, background-color .2s; }
       .xt-save-btn[hidden] { display: none; }
       .xt-save-btn:hover, .xt-save-btn:focus-visible { color: rgb(29, 155, 240); background-color: rgba(29, 155, 240, .1); }
