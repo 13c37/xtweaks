@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.3
+// @version      0.3.4
 // @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (vxtwitter, fixupx, …), a download button for original-quality photos, videos and GIFs, and an original-size photo viewer (j / k, zip, copy). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -1238,7 +1238,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.53
+  // in sync with twOpenOriginalImage 0.1.56
   //
   // The MIT License (MIT)
   // 
@@ -1270,6 +1270,10 @@
       HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY: true,
       SAME_FILENAME_AS_IN_ZIP: true,
       SUPPRESS_FILENAME_SUFFIX: false,
+      PLACE_TIMELINE: true,
+      PLACE_POST: true,
+      PLACE_MEDIA: true,
+      PLACE_DM: true,
     };
 
     return {
@@ -1285,6 +1289,12 @@
           ['DEFAULT_ACTION_ON_CLICK_EVENT', 'click', ACTIONS],
           ['DEFAULT_ACTION_ON_ALT_CLICK_EVENT', 'alt + click', ACTIONS_OR_NOTHING],
           ['DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT', 'shift + click', ACTIONS_OR_NOTHING],
+        ]],
+        ['where', [
+          ['PLACE_TIMELINE', 'timeline (home, lists, search, profiles)', 'switch'],
+          ['PLACE_POST', 'post pages', 'switch'],
+          ['PLACE_MEDIA', 'media tab and photo grids', 'switch'],
+          ['PLACE_DM', 'direct messages', 'switch', 'a place you switch off is left to x'],
         ]],
         ['viewer', [
           ['DISPLAY_OVERLAY', 'open in overlay (same tab)', 'switch', 'off: a new tab'],
@@ -1361,6 +1371,10 @@
   ,   SHOW_IN_TIMELINE : true // true: タイムラインで動作
   ,   DISPLAY_OVERLAY : true // true: 全ての画像を同一ページで開く際に(別タブで開かず)タイムライン上にオーバーレイする
   ,   OVERRIDE_CLICK_EVENT : true // true: ツイート中の画像クリックで原寸画像を開く
+  ,   PLACE_TIMELINE : true // true: clicks on home, lists, search and profiles
+  ,   PLACE_POST : true // true: clicks on post pages
+  ,   PLACE_MEDIA : true // true: clicks on photo grids (a profile's media tab, search → media)
+  ,   PLACE_DM : true // true: clicks in direct messages
   ,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse like scrolling a page
   ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
   ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
@@ -5765,6 +5779,11 @@
                                   return;
                               }
                               
+                              if ( ! is_click_place_enabled( img ) ) {
+                                  // this place is switched off in the settings: x handles the click
+                                  return;
+                              }
+                              
                               if ( ( event.shiftKey && event.altKey ) || event.ctrlKey ) {
                                   if ( is_new_x_client() ) {
                                       // the click is on x's own photo link: just let it through
@@ -6278,9 +6297,87 @@
       } // end of check_overlay_key_event()
       
       
+      // where a click happens: 'dm' | 'media' | 'post' | 'timeline'. each place has a switch (PLACE_*); an off place is left to x.
+      // dm: /messages, /i/chat (the data-testid hints are the old client's dm markup, not checked on the real page)
+      // media: a profile's /media tab and search → media (photo grids without posts around them)
+      // post: a post's own page, also the one behind x's photo viewer (/user/status/id/photo/n)
+      // timeline: everything else (home, lists, search, profiles, bookmarks ...)
+      const PLACE_OPTION_NAMES = { dm : 'PLACE_DM', media : 'PLACE_MEDIA', post : 'PLACE_POST', timeline : 'PLACE_TIMELINE' };
+      
+      function get_place( element ) {
+          const
+              path = location.pathname,
+              search = new URLSearchParams( location.search );
+          
+          if ( /^\/(?:messages|i\/chat)(?:\/|$)/.test( path ) || ( element && element.closest && element.closest( '[data-testid="messageEntry"], [data-testid="DmActivityContainer"]' ) ) ) {
+              return 'dm';
+          }
+          if ( /^\/[^\/]+\/media\/?$/.test( path ) || ( /^\/search\/?$/.test( path ) && /^(?:media|image)$/.test( search.get( 'f' ) || '' ) ) ) {
+              return 'media';
+          }
+          if ( /^\/(?:[^\/]+|i\/web)\/status\/\d+/.test( path ) ) {
+              return 'post';
+          }
+          return 'timeline';
+      } // end of get_place()
+      
+      
+      function is_click_place_enabled( element ) {
+          return OPTIONS[ PLACE_OPTION_NAMES[ get_place( element ) ] ] !== false;
+      } // end of is_click_place_enabled()
+      
+      
+      // direct messages: a post that was shared in a chat is a card with its photos, but no ".../photo/N" link and no <article>
+      // around them, so the photo-link path never sees it. the card is found from the photo itself: the closest box above it
+      // whose links point to exactly one post. checked on the real /i/chat (dec 2026): messages sit in an open shadow root, a
+      // shared post is <a href="https://x.com/<user>/status/<id>"> around a [data-testid=post-single-media] tile with the <img>.
+      function get_dm_post_photo( event ) {
+          const
+              // the new chat (/i/chat) is drawn in an open shadow root: event.target is its host, the real element is in composedPath()
+              target = ( event.composedPath && event.composedPath()[ 0 ] ) || event.target,
+              root = ( target && target.getRootNode && target.getRootNode().elementsFromPoint ) ? target.getRootNode() : d,
+              point_elements = ( ( event.clientX || event.clientY ) && root.elementsFromPoint ) ? root.elementsFromPoint( event.clientX, event.clientY ) : [],
+              img = ( target && target.closest && target.closest( NEW_X_PHOTO_IMG_SELECTOR ) ) || point_elements.find( ( element ) => element.matches && element.matches( NEW_X_PHOTO_IMG_SELECTOR ) );
+          
+          if ( ( ! img ) || img.classList.contains( SCRIPT_NAME + '_touched' ) || img.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
+              return null;
+          }
+          const get_status_ids = ( container ) => {
+              const found = new Map(); // post id → user
+              
+              [ ... container.querySelectorAll( 'a[href*="/status/"], [data-href*="/status/"]' ), ... ( container.matches( 'a[href], [data-href]' ) ? [ container ] : [] ) ].forEach( ( element ) => {
+                  const match = /^\/([^\/]+)\/status\/(\d+)/.exec( new URL( element.getAttribute( 'href' ) || element.getAttribute( 'data-href' ), location.href ).pathname );
+                  
+                  if ( match ) {
+                      found.set( match[ 2 ], match[ 1 ] );
+                  }
+              } );
+              return found;
+          };
+          
+          for ( let box = img.parentElement; box && ( box !== d.body ); box = box.parentElement ) {
+              const ids = get_status_ids( box );
+              
+              if ( 1 < ids.size ) {
+                  return null;
+              }
+              if ( ids.size == 1 ) {
+                  const
+                      [ [ id, user ] ] = [ ... ids ],
+                      own_link = img.closest( 'a[href*="/photo/"]' ),
+                      photo_match = own_link && /\/photo\/(\d+)/.exec( new URL( own_link.href, location.href ).pathname );
+                  
+                  return { img, box, id, user, photo_index : photo_match ? ( parseInt( photo_match[ 1 ], 10 ) - 1 ) : -1 };
+              }
+          }
+          return null;
+      } // end of get_dm_post_photo()
+      
+      
       function start_photo_link_fallback() {
           // safety net: a click on ".../status/ID/photo/N" that the normal path didn't handle still opens the viewer,
           // with the photo list from the public embed service. if that has nothing, the click goes to x as before.
+          // in direct messages the same for a photo of a shared post that has no such link (see get_dm_post_photo()).
           d.addEventListener( 'click', function ( event ) {
               if ( ( ! OPTIONS.OVERRIDE_CLICK_EVENT ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || ( event.shiftKey && event.altKey ) ) {
                   return;
@@ -6289,7 +6386,15 @@
                   target = event.target,
                   photo_link = ( target && target.closest ) ? target.closest( NEW_X_PHOTO_LINK_SELECTOR ) : null;
               
+              if ( ! is_click_place_enabled( target ) ) {
+                  return;
+              }
               if ( ( ! photo_link ) || target.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
+                  const dm_photo = ( ! photo_link ) && ( get_place( target ) == 'dm' ) && get_dm_post_photo( event );
+                  
+                  if ( dm_photo ) {
+                      open_dm_post_photo( event, dm_photo );
+                  }
                   return;
               }
               const match = /\/([^\/]+)\/status\/(\d+)\/photo\/(\d+)/.exec( new URL( photo_link.href, location.href ).pathname );
@@ -6319,12 +6424,48 @@
                   }
               } );
           }, true );
+          
+          function open_dm_post_photo( event, dm_photo ) {
+              event.preventDefault();
+              event.stopPropagation();
+              
+              const
+                  { img, box, id, user } = dm_photo,
+                  tweet_url = new URL( '/' + user + '/status/' + id, location.href ).href,
+                  media_key = ( /\/media\/([^\/?.:]+)/.exec( img.src ) || [] )[ 1 ],
+                  shown_urls = [ ... new Set( [ ... box.querySelectorAll( NEW_X_PHOTO_IMG_SELECTOR ) ].map( ( shown_img ) => get_img_url_orig( shown_img.src ) ) ) ],
+                  react_urls = get_photo_urls_from_new_x_client( img ),
+                  show = ( img_urls ) => {
+                      // the clicked photo by its media key
+                      let index = media_key ? img_urls.findIndex( ( url ) => url.includes( '/media/' + media_key ) ) : -1;
+                      
+                      if ( index < 0 ) {
+                          index = ( 0 <= dm_photo.photo_index ) ? Math.min( dm_photo.photo_index, img_urls.length - 1 ) : 0;
+                      }
+                      if ( OPTIONS.DISPLAY_OVERLAY ) {
+                          add_open_button.show_overlay( img_urls, tweet_url, '', img_urls[ index ], d.createElement( 'div' ), img_urls );
+                      }
+                      else {
+                          add_open_button.open_page( [ img_urls[ index ] ], tweet_url, '' );
+                      }
+                  };
+              
+              if ( 0 < react_urls.length ) {
+                  show( react_urls );
+                  return;
+              }
+              get_photo_urls_by_tweet_id( id ).then( ( img_urls ) => {
+                  show( ( 0 < img_urls.length ) ? img_urls : ( 0 < shown_urls.length ) ? shown_urls : [ get_img_url_orig( img.src ) ] );
+              } );
+          } // end of open_dm_post_photo()
       } // end of start_photo_link_fallback()
       
       
       function start_carousel_drag() {
           // new x layout: drag a multi-photo carousel with the mouse like scrolling a page (touch already swipes).
-          // the carousel follows the mouse 1:1 and stays where it is let go; a fling glides on and slows down.
+          // the carousel follows the mouse 1:1; a fling glides on and slows down, then it eases to the nearest photo
+          // (x's own scroll snap decides where that is; without snap it stays where it stopped).
+          // with prefers-reduced-motion there is no glide and no easing: it snaps at once.
           // a move of DRAG_THRESHOLD px or less is a click and still opens the viewer; a real drag swallows the click.
           // a press on a gliding carousel grabs it at once (no threshold, no click), and a new fling adds to the old speed,
           // so quick repeated flicks keep it moving instead of stopping and jumping on every press.
@@ -6334,22 +6475,65 @@
               DRAG_THRESHOLD = 6,
               VELOCITY_WINDOW = 80, // ms of mouse movement that set the fling speed
               MAX_VELOCITY = 4, // px per ms
-              FRICTION = 0.92; // speed kept per 16 ms frame
+              FRICTION = 0.92, // speed kept per 16 ms frame
+              SETTLE_MS = 250; // ease to the nearest photo
 
-          let glide = null; // { scroller, velocity, frame } while a fling glides
+          let glide = null; // { scroller, velocity, frame } while a fling glides or the carousel eases to a photo
 
-          function stop_glide() {
+          function release_scroller( scroller ) {
+              scroller.style.scrollSnapType = '';
+              scroller.style.scrollBehavior = '';
+          } // end of release_scroller()
+
+          function stop_glide( release ) {
               const stopped = glide;
 
               if ( stopped ) {
                   w.cancelAnimationFrame( stopped.frame );
                   glide = null;
+                  if ( release ) {
+                      release_scroller( stopped.scroller ); // x's snap takes over again
+                  }
               }
               return stopped;
           } // end of stop_glide()
 
+          function settle( scroller ) {
+              // ease to the photo x's scroll snap would pick: hand snap back, read where it lands, go back and animate there
+              const from = scroller.scrollLeft;
+
+              scroller.style.scrollSnapType = '';
+              scroller.style.scrollBehavior = 'auto';
+
+              const to = scroller.scrollLeft;
+
+              if ( ( Math.abs( to - from ) < 1 ) || w.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+                  release_scroller( scroller );
+                  return;
+              }
+              scroller.scrollLeft = from;
+              scroller.style.scrollSnapType = 'none';
+
+              const
+                  current = { scroller, velocity : 0, frame : 0 },
+                  start_time = performance.now(),
+                  step = ( time ) => {
+                      const t = Math.min( 1, ( time - start_time ) / SETTLE_MS );
+
+                      scroller.scrollLeft = to + ( from - to ) * Math.pow( 1 - t, 3 ); // ease out
+                      if ( 1 <= t ) {
+                          glide = null;
+                          release_scroller( scroller );
+                          return;
+                      }
+                      current.frame = w.requestAnimationFrame( step );
+                  };
+              glide = current;
+              current.frame = w.requestAnimationFrame( step );
+          } // end of settle()
+
           d.addEventListener( 'mousedown', function ( event ) {
-              const stopped = stop_glide();
+              const stopped = stop_glide( false );
 
               if ( ( ! OPTIONS.CAROUSEL_DRAG ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
                   return;
@@ -6374,7 +6558,7 @@
               function begin_drag() {
                   dragging = true;
                   // x's scroll snap would pull the carousel back to a photo, smooth scrolling would lag behind the mouse.
-                  // snap stays off afterwards, so the carousel keeps the position it was dragged to.
+                  // both are off while dragging and gliding; settle() hands them back.
                   scroller.style.scrollSnapType = 'none';
                   scroller.style.scrollBehavior = 'auto';
                   d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
@@ -6419,7 +6603,8 @@
                       first = samples[ 0 ],
                       last = samples[ samples.length - 1 ];
 
-                  if ( ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) ) {
+                  if ( ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) || w.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+                      settle( scroller );
                       return;
                   }
                   let velocity = ( last[ 1 ] - first[ 1 ] ) / Math.max( 1, last[ 0 ] - first[ 0 ] ),
@@ -6436,12 +6621,18 @@
                       if ( previous_time !== null ) {
                           const dt = Math.min( 50, time - previous_time );
 
+                          const before = scroller.scrollLeft;
+
                           scroller.scrollLeft -= current.velocity * dt;
                           current.velocity *= Math.pow( FRICTION, dt / 16 );
+                          if ( scroller.scrollLeft === before ) {
+                              current.velocity = 0; // hit an end
+                          }
                       }
                       previous_time = time;
                       if ( Math.abs( current.velocity ) < 0.02 ) {
                           glide = null;
+                          settle( scroller );
                           return;
                       }
                       current.frame = w.requestAnimationFrame( step );
@@ -6459,7 +6650,7 @@
 
           // a wheel or trackpad scroll takes over from a glide
           d.addEventListener( 'wheel', () => {
-              stop_glide();
+              stop_glide( true );
           }, { capture : true, passive : true } );
       } // end of start_carousel_drag()
       
