@@ -30,7 +30,7 @@ updates arrive automatically through your userscript manager. if you use a singl
 
 ## usage
 
-settings: userscript manager menu on x.com → **settings**. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading x. the panel follows x's light / dark theme, and opening it closes the settings panels of the single scripts (and vice versa). **save** applies right away, **reset to defaults** refills the form and still needs a save, and `esc` closes it.
+settings: userscript manager menu on x.com → **settings**. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading x. the panel follows x's light / dark theme, and opening it closes the settings panels of the single scripts (and vice versa). changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it.
 
 ### embed links
 

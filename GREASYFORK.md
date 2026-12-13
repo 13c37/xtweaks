@@ -9,7 +9,7 @@
 **works on the new x layout** (the x-web redesign rolling out since november 2026) **and the old one.** nothing to set up.
 
 ### what you get
-- **embed links**: x's **copy link** copies a fixupx.com link instead (or fxtwitter.com, vxtwitter.com, your own domain), so the post shows up in discord, telegram and co with text, photos and video. also ctrl + c on a focused post and an optional copy button
+- **embed links**: x's **copy link** copies a vxtwitter.com link instead (or fixupx.com, o.fixupx.com, your own domain), so the post shows up in discord, telegram and co with text, photos and video. also ctrl + c on a focused post and an optional copy button
 - **download button**: one button per post with media. photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or x's `.mp4`), media of quoted posts, your own file names with subfolders
 - **photo viewer**: click a photo to see all photos of the post in original size. **j** / **k** to step through, download one or all, zip, copy. drag photo carousels with the mouse
 - **one switch per tweak**: turn off what you don't need
