@@ -208,7 +208,7 @@ async def settings(p):
     b, pg, st = await setup(p, 'new')
     panel = """() => { const o = document.querySelector('.xt-overlay'); if (!o) return null;
         const v = Object.fromEntries([...o.querySelectorAll('[data-key^=embed]')].map((i) => [i.dataset.key.replace(/^embed\\.?/, '') || 'on', i.type === 'checkbox' ? i.checked : i.value]));
-        return { ...v, dark: o.firstElementChild.classList.contains('xt-dark'), version: o.querySelector('.xt-meta').textContent,
+        return { ...v, dark: o.firstElementChild.classList.contains('xt-dark'), version: o.querySelector('.xt-version').textContent,
                  scheme: getComputedStyle(o.firstElementChild).colorScheme }; }"""
     async def open_panel():
         await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
@@ -218,7 +218,7 @@ async def settings(p):
     got = await open_panel()
     defaults = {'domain': 'vxtwitter.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'ctrlC': True, 'toast': True}
     check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
-    check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST · github', got)
+    check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xt-panel').getBoundingClientRect(), h = document.querySelector('.xt-panel header').getBoundingClientRect();
         return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2,
                  header: h.height > 30 && h.top >= r.top, custom: document.querySelector('.xt-overlay input[type=text]').disabled }; }""")
@@ -234,10 +234,11 @@ async def settings(p):
     check('S15 settings: picking custom enables the custom domain', await ev(pg, "() => !document.querySelector('.xt-overlay input[type=text]').disabled"))
     await pg.fill('.xt-overlay input[type=text]', ' https://D.FixupX.com/foo ')
     await pg.click('.xt-overlay .xt-row:has-text("copy button") input')
-    await pg.click('.xt-overlay .xt-primary'); await pg.wait_for_timeout(100)
+    await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")
     saved = {**defaults, 'domain': 'custom', 'custom': 'd.fixupx.com', 'button': True}
-    check('S7 settings: save cleans the custom domain, stores and closes', stored == saved and await ev(pg, panel) is None, stored)
+    check('S7 settings: changes save as they are made, the custom domain cleaned', stored == saved, stored)
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(50)
     got = await ev(pg, "() => document.querySelectorAll('.xt-embed-btn').length")
     check('S8 settings: the copy button appears right after saving', got == 3, got)
     await pg.click('#t1001 .xt-embed-btn'); await pg.wait_for_timeout(100)
@@ -246,12 +247,14 @@ async def settings(p):
     await goto(pg, 'https://x.com/home')
     got = await open_panel()
     check('S10 settings: kept after a reload', got and {k: got[k] for k in saved} == saved, got)
-    await pg.click('.xt-overlay button:text("reset to defaults")')
+    await pg.click('.xt-overlay .xt-reset')
+    first = [await ev(pg, "() => document.querySelector('.xt-reset').textContent"), await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")]
+    await pg.click('.xt-overlay .xt-reset')
     got = await ev(pg, panel)
-    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(50)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")
-    check('S11 settings: reset refills the form, close without save keeps the stored values',
-          {k: got[k] for k in defaults} == defaults and stored == saved and await ev(pg, panel) is None, (got, stored))
+    check('S11 settings: reset asks once more, then refills the form and stores the defaults',
+          first == ['click again to reset', saved] and {k: got[k] for k in defaults} == defaults and stored == defaults, (first, got, stored))
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(50)
     await goto(pg, 'https://x.com/home?light=1')
     got = await open_panel()
     check("S12 settings: light like x's light theme", got and got['dark'] is False, got)
@@ -281,9 +284,10 @@ async def modules(p):
     await pg.click('.xt-head:has-text("embed links") input')
     got = await ev(pg, "() => [...document.querySelectorAll('[data-key^=\"embed.\"]')].every((i) => i.disabled)")
     check("M2 settings: a tweak switched off greys out its settings", got)
-    await pg.click('.xt-overlay .xt-primary'); await pg.wait_for_timeout(100)
+    await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:modules'))")
-    check('M3 settings: the switch is stored and asks for a reload', stored == {'embed': False, 'save': True, 'viewer': True} and await toast(pg) == 'Reload x to switch tweaks on or off', (stored, await toast(pg)))
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(100)
+    check('M3 settings: the switch is stored at once and closing asks for a reload', stored == {'embed': False, 'save': True, 'viewer': True} and await toast(pg) == 'Reload x to switch tweaks on or off', (stored, await toast(pg)))
     await goto(pg, 'https://x.com/home')
     await share(pg, 'new', '#t1001')
     found = await item_text(pg)

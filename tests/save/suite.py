@@ -359,13 +359,13 @@ async def settings(p):
     menu = await ev(pg, '() => window.__menu.map((m) => m.name)')
     check('S1 settings: one menu command', menu == ['settings'], menu)
     panel = "() => { const o = document.querySelector('.xt-overlay'); if (!o) return null; const q = (k) => o.querySelector(`[data-key='save.${k}']`);" \
-            " return { dark: o.querySelector('[data-key=save]').closest('.xt-panel').classList.contains('xt-dark'), scheme: getComputedStyle(q('gifFormat')).colorScheme, version: o.querySelector('.xt-meta').textContent," \
+            " return { dark: o.querySelector('[data-key=save]').closest('.xt-panel').classList.contains('xt-dark'), scheme: getComputedStyle(q('gifFormat')).colorScheme, version: o.querySelector('.xt-version').textContent," \
             " filename: q('filename').value, quoted: q('quoted').checked, gifFormat: q('gifFormat').value, gifFps: q('gifFps').value }; }"
     async def open_panel():
         await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()"); await pg.wait_for_timeout(100)
         return await ev(pg, panel)
     got = await open_panel()
-    defaults = {'dark': True, 'scheme': 'dark', 'version': 'vTEST · github', 'filename': '{user}-{id}-{n}', 'quoted': True, 'gifFormat': 'gif', 'gifFps': 'auto'}
+    defaults = {'dark': True, 'scheme': 'dark', 'version': 'vTEST', 'filename': '{user}-{id}-{n}', 'quoted': True, 'gifFormat': 'gif', 'gifFps': 'auto'}
     check('S2 settings: panel opens with the defaults, dark like x, native controls dark too', got == defaults, got)
     opened = await ev(pg, 'window.__opened')
     check("S3 settings: opening tells other panels (twOpenOriginalImage) to close", opened == 1, opened)
@@ -380,10 +380,11 @@ async def settings(p):
     await pg.click('[data-key="save.quoted"]')
     await pg.locator('[data-key="save.gifFormat"]').select_option('mp4')
     await pg.locator('[data-key="save.gifFps"]').select_option('15')
-    await pg.click('.xt-overlay .xt-primary'); await pg.wait_for_timeout(300)
+    await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:save'))")
     saved = {'filename': 'xsave/{user}/{date}-{id}-{n}-{type}', 'quoted': False, 'gifFormat': 'mp4', 'gifFps': 15}
-    check('S6 settings: save stores the values, numbers as numbers, and closes', stored == saved and await ev(pg, panel) is None, stored)
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(300)
+    check('S6 settings: changes save as they are made, numbers as numbers; close closes', stored == saved and await ev(pg, panel) is None, stored)
     got = by_post(await buttons(pg))
     labels = [got[P['alice']['id']][0], got[P['gifs']['id']][0]]
     check('S7 settings: hover labels follow the new settings', labels == ['Download 2 images', 'Download GIF as mp4'], labels)
@@ -402,12 +403,12 @@ async def settings(p):
     await goto(pg, 'https://x.com/home')
     got = await open_panel()
     check('S11 settings: kept after a reload', got == {**defaults, 'filename': saved['filename'], 'quoted': False, 'gifFormat': 'mp4', 'gifFps': '15'}, got)
-    await pg.click('.xt-overlay button:text("reset to defaults")')
+    await pg.click('.xt-overlay .xt-reset'); await pg.click('.xt-overlay .xt-reset')
     got = await ev(pg, panel)
-    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:save'))")
-    check('S12 settings: reset refills the form, close without save keeps the stored values',
-          got == defaults and stored == saved and await ev(pg, panel) is None, (got, stored))
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(100)
+    check('S12 settings: reset (clicked twice) refills the form and stores the defaults',
+          got == defaults and stored['filename'] == defaults['filename'] and stored['quoted'] is True and await ev(pg, panel) is None, (got, stored))
     await goto(pg, 'https://x.com/home?light=1')
     got = await open_panel()
     check("S13 settings: light like x's light theme", got is not None and got['dark'] is False, got)
@@ -446,19 +447,31 @@ async def settings(p):
     titles = await ev(pg, "() => [...document.querySelectorAll('.xt-token')].map((b) => b.textContent + '|' + !!b.title)")
     check('S20 file name helper: all 7 parts, each with a tooltip',
           titles == [f'{t}|true' for t in ('user', 'id', 'n', 'date', 'type', 'filename', '/ folder')], titles)
-    await pg.click('.xt-overlay button:text("reset to defaults")')
+    await pg.click('.xt-overlay .xt-reset'); await pg.click('.xt-overlay .xt-reset')
     got = await example()
     check('S21 file name helper: reset refreshes the example', got == '→ nasa-1866169380556706099-1.jpg', got)
     await pg.click('[data-key="save"]')
     got = await ev(pg, "() => getComputedStyle(document.querySelector('.xt-help')).pointerEvents")
     check('S22 file name helper: greyed out with the module switched off', got == 'none', got)
-    got = await ev(pg, "() => { const o = document.querySelector('.xt-overlay'), hd = o.querySelector('header'), a = o.querySelector('footer .xt-meta a'), r = o.querySelector('.xt-reset');"
-                       " const t = (e) => Math.round(e.getBoundingClientRect().top);"
-                       " return { header: [...hd.children].map((e) => e.className || e.tagName), link: a.href, text: a.textContent, red: getComputedStyle(r).color,"
-                       "  line: getComputedStyle(hd).borderBottomWidth, height: Math.round(hd.getBoundingClientRect().height), close: o.querySelector('.xt-x').ariaLabel }; }")
-    check('S23 settings: header is close, title, save like x; footer has version and the repo link, reset is red',
-          got == {'header': ['xt-x', 'H2', 'xt-primary'], 'link': 'https://github.com/13c37/xtweaks', 'text': 'github', 'red': 'rgb(244, 33, 46)',
-                  'line': '0px', 'height': 53, 'close': 'close'}, got)
+    got = await ev(pg, "() => { const o = document.querySelector('.xt-overlay'), p = o.querySelector('.xt-panel'), hd = o.querySelector('header'), ft = o.querySelector('footer'), r = o.querySelector('.xt-reset');"
+                       " return { header: [...hd.children].map((e) => e.className || e.tagName), name: hd.querySelector('h2 a').href, version: hd.querySelector('.xt-version').textContent,"
+                       "  footer: [...ft.children].map((e) => e.className), by: ft.querySelector('.xt-by').textContent, me: ft.querySelector('.xt-by a').href, red: getComputedStyle(r).color,"
+                       "  lines: [getComputedStyle(hd).borderBottomWidth, getComputedStyle(ft).borderTopWidth], solid: getComputedStyle(hd).backdropFilter, height: Math.round(hd.getBoundingClientRect().height),"
+                       "  width: Math.round(p.getBoundingClientRect().width), labelled: document.getElementById(p.getAttribute('aria-labelledby')).tagName, modal: p.ariaModal,"
+                       "  rows: Math.min(...[...o.querySelectorAll('.xt-row')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().height)), save: [...o.querySelectorAll('button')].some((b) => b.textContent === 'save') }; }")
+    check('S23 settings: name (repo link) and version left, close right; reset left, maintained by 13c37 right; solid bars, 600 wide, 44px rows, no save button',
+          got == {'header': ['H2', 'xt-x'], 'name': 'https://github.com/13c37/xtweaks', 'version': 'vTEST', 'footer': ['xt-link xt-reset', 'xt-by'], 'by': 'maintained by 13c37',
+                  'me': 'https://github.com/13c37', 'red': 'rgb(244, 33, 46)', 'lines': ['1px', '1px'], 'solid': 'none', 'height': 53, 'width': 600, 'labelled': 'H2', 'modal': 'true',
+                  'rows': got.get('rows') if got.get('rows', 0) >= 44 else 'too small', 'save': False}, got)
+    await ev(pg, "() => document.querySelector('.xt-panel').focus()")
+    focus = []
+    for keys in ('Shift+Tab', 'Tab'):
+        await pg.keyboard.press(keys); focus.append(await ev(pg, "() => document.activeElement.textContent"))
+    check('S25 settings: tab stays inside the dialog (shift+tab wraps to the last link, tab back to the first)', focus == ['13c37', 'xtweaks'], focus)
+    await pg.set_viewport_size({'width': 400, 'height': 700}); await pg.wait_for_timeout(100)
+    got = await ev(pg, "() => { const p = document.querySelector('.xt-panel').getBoundingClientRect(), f = document.querySelector('[data-key=\"save.filename\"]').getBoundingClientRect(), row = document.querySelector('[data-key=\"save.filename\"]').closest('.xt-row');"
+                       " return { full: [Math.round(p.left), Math.round(p.top), Math.round(p.width), Math.round(p.height)], stacked: getComputedStyle(row).flexDirection, field: Math.round(f.width) > 300 }; }")
+    check('S26 settings: on a phone-sized screen the panel fills it and text fields sit under their label', got == {'full': [0, 0, 400, 700], 'stacked': 'column', 'field': True}, got)
     check('S24 file name helper: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 

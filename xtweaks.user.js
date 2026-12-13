@@ -160,56 +160,89 @@
       }
       sync();
     };
-    const close = () => {
-      overlay.remove();
-      theme.disconnect();
-      document.removeEventListener('keydown', onKey, true);
-      document.removeEventListener(PANEL_EVENT, onOtherPanel);
-    };
-    const onOtherPanel = () => announcing || close();
+    // changes save as they are made (switches act at once, see docs/settings-panel.md); a reload hint waits for close
+    const onAtOpen = Object.fromEntries(MODULES.map((mod) => [mod.id, isOn(mod)]));
+    let apply = false;
+    let filling = true;
     const save = () => {
-      let reload = false;
-      let apply = false;
+      if (filling) return;
       for (const mod of MODULES) {
         const { '': on, ...fields } = inputs[mod.id];
         const settings = store[mod.id];
         const before = JSON.stringify(settings);
         for (const [key, input] of Object.entries(fields)) settings[key] = mod.clean ? mod.clean(key, value(input)) : value(input);
-        GM_setValue(mod.id, { ...settings });
-        if (on.checked !== isOn(mod)) reload = true;
         enabled[mod.id] = on.checked;
+        if (JSON.stringify(settings) === before) continue;
+        GM_setValue(mod.id, { ...settings });
         if (running[mod.id]?.refresh) running[mod.id].refresh();
-        else if (running[mod.id] && JSON.stringify(settings) !== before) apply = true;
+        else if (running[mod.id]) apply = true;
       }
       GM_setValue('modules', { ...enabled });
-      close();
-      if (reload) toast('Reload x to switch tweaks on or off');
+    };
+    const close = () => {
+      overlay.remove();
+      theme.disconnect();
+      clearTimeout(resetTimer);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener(PANEL_EVENT, onOtherPanel);
+      if (MODULES.some((mod) => isOn(mod) !== onAtOpen[mod.id])) toast('Reload x to switch tweaks on or off');
       else if (apply) toast('Reload x to apply the changes');
     };
-    const onKey = (e) => e.key === 'Escape' && (e.stopPropagation(), close());
-    const button = (textContent, className, onclick) => h('button', { type: 'button', textContent, className, onclick });
+    const onOtherPanel = () => announcing || close();
+    // keep tab inside the dialog
+    const trapTab = (e) => {
+      const all = [...panel.querySelectorAll('a[href], button, input, select')].filter((el) => !el.disabled && el.offsetParent);
+      const first = all[0];
+      const last = all[all.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === panel)) (e.preventDefault(), last.focus());
+      else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') (e.stopPropagation(), close());
+      else if (e.key === 'Tab') trapTab(e);
+    };
+    // reset applies at once, so it asks twice
+    let resetTimer;
+    const resetLabel = 'reset to defaults';
+    const reset = h('button', { type: 'button', textContent: resetLabel, className: 'xt-link xt-reset', onclick: () => {
+      if (reset.textContent === resetLabel) {
+        reset.textContent = 'click again to reset';
+        resetTimer = setTimeout(() => (reset.textContent = resetLabel), 3000);
+        return;
+      }
+      clearTimeout(resetTimer);
+      reset.textContent = resetLabel;
+      filling = true;
+      fill((mod) => mod.defaults, () => true);
+      filling = false;
+      save();
+    } });
+    const link = (href, textContent, title) => h('a', { href, textContent, title, target: '_blank', rel: 'noopener' });
 
-    const overlay = h('div', { className: 'xt-overlay', onclick: (e) => { if (e.target === overlay) close(); } },
-      h('div', { className: `xt-panel${isDark() ? ' xt-dark' : ''}`, role: 'dialog', ariaLabel: 'xtweaks settings' },
-        // laid out like x's own dialogs: close on the left, title, the main action on the right
-        h('header', {},
-          h('button', { type: 'button', className: 'xt-x', ariaLabel: 'close', title: 'close', onclick: close }),
-          h('h2', { textContent: 'xtweaks' }),
-          button('save', 'xt-primary', save)),
-        h('main', {}, ...MODULES.map(section)),
-        h('footer', {},
-          h('span', { className: 'xt-meta' }, `v${GM_info.script.version} · `,
-            h('a', { href: 'https://github.com/13c37/xtweaks', target: '_blank', rel: 'noopener', textContent: 'github', title: 'xtweaks on github' })),
-          button('reset to defaults', 'xt-link xt-reset', () => fill((mod) => mod.defaults, () => true)))));
+    const panel = h('div', { className: `xt-panel${isDark() ? ' xt-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
+      h('header', {},
+        h('h2', { id: 'xt-title' }, link('https://github.com/13c37/xtweaks', 'xtweaks', 'xtweaks on github'),
+          h('span', { className: 'xt-version', textContent: `v${GM_info.script.version}` })),
+        h('button', { type: 'button', className: 'xt-x', ariaLabel: 'close', title: 'close', onclick: close })),
+      h('main', {}, ...MODULES.map(section)),
+      h('footer', {},
+        reset,
+        h('span', { className: 'xt-by' }, 'maintained by ', link('https://github.com/13c37', '13c37', '13c37 on github'))));
+    panel.setAttribute('aria-labelledby', 'xt-title');
+    const overlay = h('div', { className: 'xt-overlay', onclick: (e) => { if (e.target === overlay) close(); } }, panel);
     // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
-    const theme = new MutationObserver(() => overlay.firstChild.classList.toggle('xt-dark', isDark()));
+    const theme = new MutationObserver(() => panel.classList.toggle('xt-dark', isDark()));
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
-    overlay.addEventListener('change', sync);
+    overlay.addEventListener('change', () => (sync(), save()));
+    overlay.addEventListener('input', save);
     fill((mod) => store[mod.id], isOn);
+    filling = false;
     document.addEventListener('keydown', onKey, true);
     document.addEventListener(PANEL_EVENT, onOtherPanel);
     document.body.append(overlay);
+    panel.focus();
   }
 
   const CORE_CSS = `
@@ -222,22 +255,28 @@
       font: 15px/1.35 var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
     .xt-panel { color-scheme: light; --bg: #fff; --fg: #0f1419; --muted: #536471; --line: #cfd9de; --accent: var(--x-fg-brand, #1d9bf0);
       position: relative; inset: auto; display: block; margin: 0; padding: 0; border: 0;
-      box-sizing: border-box; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+      box-sizing: border-box; width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+      overflow: auto; overscroll-behavior: contain; outline: none;
       background: var(--bg); color: var(--fg); border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
     .xt-panel.xt-dark { color-scheme: dark; --bg: #000; --fg: #e7e9ea; --muted: #71767b; --line: #333639; box-shadow: 0 0 0 1px #333639, 0 8px 28px rgba(0, 0, 0, .5); }
     .xt-panel * { box-sizing: border-box; font: inherit; color: inherit; }
-    .xt-panel header, .xt-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px;
-      background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); }
-    .xt-panel header { top: 0; height: 53px; padding: 0 16px 0 12px; }
-    .xt-panel footer { bottom: 0; padding: 12px 20px; }
-    .xt-panel h2 { margin: 0; font-size: 20px; font-weight: 800; }
+    /* solid bars: nothing see-through (docs/settings-panel.md) */
+    .xt-panel header, .xt-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px; background: var(--bg); }
+    .xt-panel header { top: 0; height: 53px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
+    .xt-panel footer { bottom: 0; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 20px;
+      border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+    .xt-panel h2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0 auto 0 0; }
+    .xt-panel h2 a { font-size: 17px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .xt-panel h2 a:hover, .xt-by a:hover { text-decoration: underline; }
+    .xt-version { color: var(--muted); font-size: 13px; }
+    .xt-panel .xt-by a { color: inherit; text-decoration: none; }
     .xt-panel main { padding: 0 20px; }
     .xt-module { padding: 8px 0 12px; }
     .xt-module + .xt-module { border-top: 1px solid var(--line); }
     .xt-head > span { font-size: 17px; font-weight: 800; }
     .xt-head small { font-weight: 400; }
     .xt-panel h3 { margin: 10px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; }
-    .xt-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; cursor: pointer; }
+    .xt-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; cursor: pointer; }
     .xt-row:has(:disabled) { opacity: .5; cursor: default; }
     .xt-fields:not(:has(:enabled)) h3 { opacity: .5; }
     .xt-row small { display: block; color: var(--muted); font-size: 13px; }
@@ -259,18 +298,22 @@
     .xt-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
     .xt-panel .xt-token { padding: 3px 10px; border: 1px solid var(--line); border-radius: 9999px; color: var(--fg); font-size: 13px; }
     .xt-panel .xt-token:hover { border-color: var(--accent); color: var(--accent); }
-    .xt-panel footer .xt-reset { margin-left: auto; color: #f4212e !important; }
-    .xt-meta { color: var(--muted); font-size: 14px; }
-    .xt-panel .xt-meta a { color: inherit; text-decoration: none; }
-    .xt-panel .xt-meta a:hover { text-decoration: underline; }
+    .xt-panel footer .xt-reset { padding: 0; color: #f4212e !important; font-size: 13px; }
+    .xt-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* round icon button, the cross drawn in css: no svg markup for x's trusted types */
     .xt-panel .xt-x { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; transition: background-color .2s; }
     .xt-panel .xt-x:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
     .xt-x::before, .xt-x::after { content: ""; position: absolute; top: 17px; left: 9px; width: 18px; height: 2px; border-radius: 1px;
       background: var(--fg); transform: rotate(45deg); }
     .xt-x::after { transform: rotate(-45deg); }
-    .xt-primary { margin-left: auto; padding: 8px 16px; border-radius: 9999px; font-weight: 700 !important;
-      background: var(--fg) !important; color: var(--bg) !important; }
+    /* small screens: fill the screen, stack text fields and selects under their label */
+    @media (max-width: 600px) {
+      .xt-overlay { place-items: stretch; }
+      .xt-panel { width: 100vw; max-height: none; height: 100vh; height: 100dvh; border-radius: 0; }
+      .xt-row:has(input[type="text"], select) { flex-direction: column; align-items: stretch; gap: 8px; }
+      .xt-row input[type="text"], .xt-row select { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { .xt-panel *, .xt-panel *::before { transition: none !important; } }
   `;
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─

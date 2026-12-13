@@ -518,7 +518,7 @@ async def main():
       b.checked=true;b.dispatchEvent(new Event('change',{bubbles:true}));return [was,t.disabled]}""")
     check('E5 settings: the button label is only editable while post buttons are on', r==[True,False], r)
     await ev(pg,"""()=>{const t=document.querySelector('[data-key="viewer.BUTTON_TEXT"]');t.value='  original  ';
-      [...document.querySelectorAll('.xt-panel button')].find(e=>e.textContent=='save').click()}""")
+      t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.xt-panel .xt-x').click()}""")
     await pg.wait_for_timeout(200)
     stored=await ev(pg,"()=>JSON.parse(localStorage.getItem('gm:viewer'))")
     msg=await ev(pg,"()=>document.querySelector('.xt-toast')?.textContent")

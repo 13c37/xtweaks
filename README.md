@@ -98,7 +98,9 @@ changed viewer settings apply after reloading x.
 
 ### 0.3.3
 
-- settings panel: laid out like x's own dialogs, close on the left, title, save on the right. version and the github link moved to the footer, the duplicate close and save buttons are gone
+- settings panel, new layout shared by all 13c37 scripts: name (links to github) and version top left, close top right; reset to defaults bottom left, maintained by 13c37 bottom right
+- changes save as you make them, no save button anymore; closing asks for a reload only when one is needed. reset asks once more before it resets
+- solid header and footer, a bit wider (600px), taller rows, keyboard focus stays in the panel; on small screens it fills the screen and fields sit under their label
 
 ### 0.3.2
 
