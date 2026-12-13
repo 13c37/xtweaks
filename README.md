@@ -69,7 +69,7 @@ click any photo in a post (or turn on *show a button on posts*):
 
 in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close. <kbd>v</kbd> opens the viewer for the post in view.
 
-changed viewer settings apply after reloading x.
+under *where* you choose where a photo click opens the viewer: timeline, post pages, media tab and photo grids, direct messages. changed viewer settings apply after reloading x.
 
 | setting | default | what it does |
 |---|---|---|
@@ -95,6 +95,13 @@ changed viewer settings apply after reloading x.
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.3.4
+
+- photo viewer: a photo of a post shared in direct messages opens the viewer too.
+- photo viewer: new settings under *where*: choose where a photo click opens the viewer (timeline, post pages, media tab and photo grids, direct messages). all on by default.
+- photo viewer: after a drag or fling a photo carousel eases to the nearest photo; reduced motion skips the glide.
+- viewer in sync with twOpenOriginalImage 0.1.56.
 
 ### 0.3.3
 

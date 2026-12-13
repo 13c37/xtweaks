@@ -79,9 +79,9 @@ SHIMS = r"""(() => {
 
 OV = "[id$=_image_overlay_container]"; LD = "[id$=_image_overlay_loading]"; HD = "[id$=_image_overlay_header]"
 
-async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home', color_scheme='light'):
+async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home', color_scheme='light', reduced_motion='no-preference'):
     b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
-    ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, locale=locale, color_scheme=color_scheme)
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, locale=locale, color_scheme=color_scheme, reduced_motion=reduced_motion)
     st = {'errs': [], 'reqs': [], 't0': time.time()}
     async def x(r): await r.fulfill(path=BASE / fixture, content_type='text/html')
     async def pbs(r):
@@ -267,19 +267,30 @@ async def new_client(p):
         await pg.mouse.up()
         await pg.wait_for_timeout(1200)
         return await pos(pg)
+    # where a photo starts: the scroll position x's own snap would settle on is the start of one of the slides
+    on_photo=lambda pg: ev(pg,f"()=>{{const s={sc};return [...s.children].some(c=>Math.abs(c.offsetLeft-s.offsetLeft-s.scrollLeft)<=1)||s.scrollLeft+s.clientWidth>=s.scrollWidth-1}}")
     for q,name in [('','carousel'),('?snap=1&slides=1','group/slides carousel with scroll snap')]:
         b,ctx,pg,st=await setup(p,q,**new)
         await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
         got=await drag(pg,-300); nav=await ev(pg,'__nav')
-        check(f'L13 {name}: dragging left scrolls 1:1 and stays there, no viewer, x gets no click', abs(got-300)<=1 and not await viewer_open(pg) and nav==[], (got,nav))
-        got2=await drag(pg,-60,2)
-        check(f'L14 {name}: a short drag moves just that far, no snap to a photo', abs(got2-got-60)<=1, (got,got2))
-        got3=await drag(pg,20,2)
-        check(f'L15 {name}: a drag back stays where it is let go', abs(got2-20-got3)<=1, (got2,got3))
+        if q:
+            check(f'L13 {name}: dragging left eases to a photo after the drop, no viewer, x gets no click', 0<got<=300 and await on_photo(pg) and not await viewer_open(pg) and nav==[], (got,nav))
+            got2=await drag(pg,-60,2)
+            check(f'L14 {name}: a short drag ends on a photo too', await on_photo(pg), (got,got2))
+            got3=await drag(pg,20,2)
+            check(f'L15 {name}: a drag back ends on a photo', await on_photo(pg), (got2,got3))
+            check(f'L31 {name}: x\'s snap and smooth scrolling are handed back after the ease', await ev(pg,f"()=>[{sc}.style.scrollSnapType,{sc}.style.scrollBehavior]")==['',''], None)
+        else:
+            check(f'L13 {name}: dragging left scrolls 1:1 and stays there, no viewer, x gets no click', abs(got-300)<=1 and not await viewer_open(pg) and nav==[], (got,nav))
+            got2=await drag(pg,-60,2)
+            check(f'L14 {name}: a short drag moves just that far, no snap to a photo', abs(got2-got-60)<=1, (got,got2))
+            got3=await drag(pg,20,2)
+            check(f'L15 {name}: a drag back stays where it is let go', abs(got2-20-got3)<=1, (got2,got3))
         got4=await drag(pg,-100,2,fling=True)
         check(f'L19 {name}: a fling glides on past the mouse', got4>got3+100+20, (got3,got4))
+        if q: check(f'L32 {name}: a fling ends on a photo', await on_photo(pg), got4)
         # quick repeated flicks: a press on the gliding carousel grabs it at once, no dead zone, no jump
-        await ev(pg,f"()=>{{{sc}.scrollLeft=0}}")
+        await ev(pg,f"()=>{{{sc}.scrollLeft=0}}"); await pg.wait_for_timeout(800)
         box=await pg.locator('#t1010 .overflow-x-auto > :nth-child(1)').bounding_box()
         x0=box['x']+box['width']/2; y0=box['y']+box['height']/2
         await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0-100,y0,steps=12); await pg.mouse.up()
@@ -292,7 +303,7 @@ async def new_client(p):
         await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0-100,y0,steps=12); await pg.mouse.up()
         await pg.wait_for_timeout(60); await pg.mouse.down(); await pg.mouse.up(); g5=await pos(pg)
         await pg.wait_for_timeout(300); g6=await pos(pg)
-        check(f'L30 {name}: a click on a gliding carousel stops it and opens no viewer', g6==g5 and not await viewer_open(pg), (g5,g6))
+        check(f'L30 {name}: a click on a gliding carousel stops it and opens no viewer', (g6==g5 or (q and await on_photo(pg))) and not await viewer_open(pg), (g5,g6))
         await pg.mouse.move(100,100)
         await pg.click('#t1010 .overflow-x-auto > :nth-child(3)'); got=await shown(pg,20); s=await status(pg)
         check(f'L16 {name}: a click after dragging still opens the viewer on that photo', got==ids('1010',20) and s=='3 / 20', s)
@@ -307,16 +318,22 @@ async def new_client(p):
     b,ctx,pg,st=await setup(p,'?xsnap=1',**new)
     await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
     got=await drag(pg,-300)
-    check("L21 x layout: x's scroll snap does not pull a drag back", abs(got-300)<=1, got)
+    a0=await active(pg)
+    check("L21 x layout: a drag moves the carousel and eases to the centred photo (x's snap)", 0<got<=400 and a0[1]==0, (got,a0))
     a1=await active(pg); a2=await arrow(pg,'prev')
     check("L22 x layout: x's back button after a drag centres the previous photo", a2[1]==0 and a2[0]<=a1[0], (a1,a2))
     a3=await arrow(pg,'next')
     check("L23 x layout: x's next button after that goes one photo forward", a3==[a2[0]+1,0], (a2,a3))
     got=await drag(pg,80,a3[0]); a4=await active(pg)
-    check('L24 x layout: a short drag right stays where it is let go', a4[1]!=0, a4)
+    check('L24 x layout: a short drag right ends centred on a photo', a4[1]==0, a4)
     a5=await arrow(pg,'next')
     check("L25 x layout: x's next button after that drag centres a photo", a5[1]==0, (a4,a5))
     check('L26 x layout: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?xsnap=1',reduced_motion='reduce',**new)
+    await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+    got=await drag(pg,-100,1,fling=True); a=await active(pg)
+    check('L33 reduced motion: a fling does not glide, the carousel snaps to a photo at once', abs(got)<=300 and a[1]==0 and await ev(pg,f"()=>{sc}.style.scrollSnapType")=='', (got,a))
     await b.close()
     b,ctx,pg,st=await setup(p,cfg_query(CAROUSEL_DRAG=False),**new)
     await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
@@ -511,7 +528,7 @@ async def main():
       const keys=[...sec.querySelectorAll('[data-key^="viewer."]')].map(e=>e.dataset.key.slice(7));
       const txt=sec.innerText+[...sec.querySelectorAll('option')].map(o=>o.textContent).join('')+[...sec.querySelectorAll('[placeholder]')].map(e=>e.placeholder).join('');
       return {on:sec.querySelector('[data-key=viewer]').checked, keys, lower:txt===txt.toLowerCase(), font:getComputedStyle(sec).fontFamily.split(',')[0]}}""")
-    check('E2 settings: the viewer has its switch (on) and 13 fields', r['on'] and len(r['keys'])==13 and 'OPERATION' not in r['keys'], r['keys'])
+    check('E2 settings: the viewer has its switch (on) and 17 fields', r['on'] and len(r['keys'])==17 and 'OPERATION' not in r['keys'], r['keys'])
     check('E3 settings: all viewer text lowercase', r['lower'])
     check('E4 settings: Chirp font', r['font']=='TwitterChirp', r['font'])
     r=await ev(pg,"""()=>{const k=n=>document.querySelector(`[data-key="viewer.${n}"]`),b=k('DISPLAY_ORIGINAL_BUTTONS'),t=k('BUTTON_TEXT'),was=t.disabled;
