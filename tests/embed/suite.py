@@ -191,6 +191,48 @@ async def viewer(p):
             check('V4 photo viewer: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
 
+    # /mediaviewer: same dialog, another address; no per-route list in the script
+    b, pg, st = await setup(p, 'new', '/nasa/status/1001/mediaviewer')
+    await pg.focus('[role=dialog] [data-engagement-action=like] button'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check('V5 media viewer on /mediaviewer: ctrl+c copies the post from the address', got == [['gm', fx('nasa', '1001')]], got)
+    check('V6 media viewer: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+async def rules(p):
+    # shared x ui rules (xtweaks docs/x-ui-rules.md)
+    b, pg, st = await setup(p, 'new', '/nasa', cfg(button=True))
+    await share(pg, 'new', '#profile')
+    found = await item_text(pg)
+    await pg.click('#copy'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check("R1 profile share: no post behind it, x's copy link is left alone",
+          found is None and got == [['x', 'https://x.com/nasa?s=46&t=abc']] and await xtoast(pg) == 1, (found, got))
+    got = await ev(pg, "() => !!document.querySelector('#profile .xt-embed-btn, #profile + .xt-embed-btn')")
+    check('R2 profile share: no copy button', not got)
+    check('R3 profile: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    b, pg, st = await setup(p, 'new', query=cfg(button=True) + '&xsave=1')
+    got = await ev(pg, """() => [...document.querySelectorAll('[role=group]')].map((g) => {
+        const b = g.querySelector('.xt-embed-btn');
+        return !!b && b.previousElementSibling?.matches('.xt-save-btn') && b.previousElementSibling.previousElementSibling.contains(g.querySelector('[data-engagement-action=share]'));
+    })""")
+    check('R4 button order: share, xsave download, copy embed', got and all(got), got)
+    check('R5 button order: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    b, pg, st = await setup(p, 'new', query=cfg(button=True) + '&bare=1')
+    await share(pg, 'new', '#bare')
+    await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check('R6 a post wrapper without an article: the share menu copies its post', got == [['gm', fx('dave', '1005')]], got)
+    await pg.click('#bare .xt-embed-btn'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check('R7 a post wrapper without an article: the button copies its post', got == [['gm', fx('dave', '1005')]], got)
+    check('R8 bare wrapper: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
 async def domains(p):
     cases = ((cfg(domain='o.fixupx.com'), 'o.fixupx.com', 'D1 preset domain'),
              (cfg(domain='custom', custom='g.fixupx.com'), 'g.fixupx.com', 'D2 custom domain'),
@@ -313,7 +355,7 @@ async def main():
     async with async_playwright() as p:
         await layout_checks(p, 'new')
         await layout_checks(p, 'old')
-        for part in (viewer, domains, settings, modules, second_copy):
+        for part in (viewer, rules, domains, settings, modules, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

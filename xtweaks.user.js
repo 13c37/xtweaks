@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.6
+// @version      0.3.7
 // @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (vxtwitter, fixupx, …), a download button for original-quality photos, videos and GIFs, and an original-size photo viewer (j / k, zip, copy). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -318,7 +318,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.5
+  // in sync with xembed 1.0.6
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -400,8 +400,8 @@
         return parse(location.pathname);
       }
 
-      /** the post behind a control: its article, or the page url in x's photo / video viewer */
-      const postAt = (el) => postOf(el.closest('article'));
+      /** the post behind a control: its article or x-web wrapper, else the page url (x's photo / video viewer) */
+      const postAt = (el) => postOf(el.closest('article, [data-href]'));
 
       function embedLink(post) {
         const photo = settings.photo && post.photo ? `/photo/${post.photo}` : '';
@@ -460,8 +460,11 @@
         const item = copyItem(menu);
         const share = item && menuOwner(menu);
         if (!share) return;
+        // no post behind this share (a profile's share): leave x's item alone
+        const post = postAt(share);
+        if (!post) return;
         item.dataset.xtEmbed = '';
-        item.xtEmbedPost = postAt(share);
+        item.xtEmbedPost = post;
         // relabel x's own text node, so react keeps owning it; done again if x re-renders it
         const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() ? 1 : 3) });
         const text = walker.nextNode();
@@ -569,11 +572,12 @@
         let btn = bar.querySelector(':scope > .xt-embed-btn');
         if (!settings.button) return btn?.remove();
         const share = [...bar.querySelectorAll('button, [role="button"]')].find(isShare);
-        if (!share) return;
+        if (!share || !postAt(share)) return btn?.remove();
         if (!btn) {
           btn = createButton();
-          // right after share, before anything other scripts appended (xsave stays last)
-          const slot = [...bar.children].find((c) => c.contains(share));
+          // shared order after share: download (save), copy embed (embed), open image (viewer)
+          let slot = [...bar.children].find((c) => c.contains(share));
+          while (slot?.nextElementSibling?.matches('.xt-save-btn')) slot = slot.nextElementSibling;
           slot ? slot.after(btn) : bar.append(btn);
         }
         if (!('styled' in btn.dataset)) matchNative(btn, share);
@@ -585,11 +589,11 @@
         const el = document.activeElement;
         if (!el || el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName)) return;
         if (String(getSelection()) !== '') return;
-        // old layout focuses the article, x-web its [data-href] wrapper; x's photo / video viewer has neither.
+        // old layout focuses the article, x-web its [data-href] wrapper; x's media viewers have neither, so any status url.
         // a focused quoted post copies the post that quotes it, like the share menu does
         const base = el.closest(QUOTE)?.parentElement || el;
         const article = base.querySelector(':scope > article') || base.closest('article');
-        const post = article ? postOf(article) : el.closest('[role="dialog"]') && /\/(photo|video)\/\d/.test(location.pathname) && parse(location.pathname);
+        const post = article ? postOf(article) : el.closest('[role="dialog"]') && parse(location.pathname);
         if (!post) return;
         e.preventDefault();
         copy(post);

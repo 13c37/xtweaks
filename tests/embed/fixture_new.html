@@ -19,7 +19,9 @@ article article{width:auto}
 // focus), the action bar is found through data-engagement-action, quoted posts are their own <article> in an
 // embedded-tweet-frame. share is a base-ui menu trigger; the menu is portalled to <body>, points back to the trigger
 // with aria-labelledby, and "copy link" is the item with the icon-link icon. the photo viewer (/user/status/id/photo/n)
-// is a dialog whose action bar sits outside any article.
+// is a dialog whose action bar sits outside any article; /mediaviewer is the same dialog on another address.
+// ?xsave=1: xsave's download button already sits right after share. ?bare=1: a post wrapper without an inner article.
+// on a profile (/user) the header has its own share, with no post behind it.
 const Q = new URLSearchParams(location.search);
 window.__xtoast = 0;
 // ?lang=fi: a menu the script can't read (a language it doesn't know, an icon renamed), only the clipboard fallback catches it
@@ -44,8 +46,13 @@ const post = (p) => {
     <article id="t${p.id}">${head(p)}<p>post ${p.id}</p>${quote(p.quote)}${actions()}</article></div>`;
   return p.nested ? `<article class="outer">${html}</article>` : html;
 };
-document.getElementById('timeline').innerHTML = POSTS.map(post).join('') + '<textarea id="compose"></textarea>';
-const viewer = location.pathname.match(/^\/(\w+)\/status\/(\d+)\/photo\/\d+/);
+const bare = Q.get('bare') ? `<div role="link" tabindex="0" data-href="/dave/status/1005" id="bare"><p>post 1005</p>${actions()}</div>` : '';
+const profile = /^\/\w+$/.test(location.pathname) && location.pathname !== '/home'
+  ? `<div id="profile"><button data-engagement-action="share" aria-label="Share profile" aria-haspopup="menu" id="base-ui-${++seq}">${icon()}</button></div>` : '';
+document.getElementById('timeline').innerHTML = profile + POSTS.map(post).join('') + bare + '<textarea id="compose"></textarea>';
+if (Q.get('xsave')) for (const share of document.querySelectorAll('[role=group] [data-engagement-action="share"]'))
+  share.parentElement.insertAdjacentHTML('afterend', `<button class="xt-save-btn">${icon()}</button>`);
+const viewer = location.pathname.match(/^\/(\w+)\/status\/(\d+)\/(?:photo\/\d+|video\/\d+|mediaviewer)/);
 if (viewer) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" data-slot="xds-modal-surface" aria-label="Media Viewer">${actions()}</div>`);
 
 // what x's own "copy link" does: the x.com link with a tracking parameter, plus x's own toast
@@ -53,7 +60,7 @@ const postPath = (share) => {
   const wrapper = share.closest('[data-href]');
   if (wrapper) return wrapper.dataset.href;
   const m = location.pathname.match(/^\/\w+\/status\/\d+/);
-  return m && m[0];
+  return m ? m[0] : location.pathname;
 };
 function closeMenu() { document.querySelector('[data-base-ui-portal]')?.remove(); }
 function openMenu(share) {
