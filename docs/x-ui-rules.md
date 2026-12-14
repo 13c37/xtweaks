@@ -42,3 +42,11 @@ notes and labels use x's gray meta colour and font (`var(--x-font-sans, …)`), 
 - select by `data-testid`, `data-engagement-action`, `role` and aria labels; never by tailwind or generated class names.
 - support the old layout and x-web side by side.
 - test fixtures copy x's real markup for both layouts; when x changes its markup, change the fixture first.
+
+## 9. x's own layers work exactly as without the script
+
+whatever x puts on top (reaction picker, its media viewer, menus, popovers, dialogs) behaves as if the script weren't there.
+
+- a click belongs to what is visibly on top at that point. act on an element only when nothing outside it is stacked above it; never pick an element from `elementsFromPoint` that an x layer covers.
+- capture-phase handlers that call `preventDefault` / `stopPropagation` check this first, and stay out while x's media viewer or a dialog is open over the element.
+- test it: a fixture with an x layer over the script's target, where the click must reach x's layer and the script must not react.
