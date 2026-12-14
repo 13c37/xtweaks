@@ -52,6 +52,8 @@ const profile = /^\/\w+$/.test(location.pathname) && location.pathname !== '/hom
 document.getElementById('timeline').innerHTML = profile + POSTS.map(post).join('') + bare + '<textarea id="compose"></textarea>';
 if (Q.get('xsave')) for (const share of document.querySelectorAll('[role=group] [data-engagement-action="share"]'))
   share.parentElement.insertAdjacentHTML('afterend', `<button class="xt-save-btn">${icon()}</button>`);
+// ?likes=1: x's likes list, a dialog without a post's action row, open over the page
+if (Q.get('likes')) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" aria-label="Liked by" id="likes"><button id="follow">Follow</button></div>`);
 const viewer = location.pathname.match(/^\/(\w+)\/status\/(\d+)\/(?:photo\/\d+|video\/\d+|mediaviewer)/);
 if (viewer) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" data-slot="xds-modal-surface" aria-label="Media Viewer">${actions()}</div>`);
 
