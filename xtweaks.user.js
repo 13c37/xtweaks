@@ -584,16 +584,23 @@
       }
 
       // ── ctrl + c on a focused post ─────────────────────────────────────────
+      // x's own layers on top (menus, dialogs, listboxes) keep their keys: a post under one doesn't take ctrl + c
+      const LAYER = '[role="menu"], [role="dialog"], [role="listbox"]';
+      const underLayer = (el) => [...document.querySelectorAll(LAYER)].some((l) => !l.contains(el) && l.getClientRects().length);
+      // a dialog stands for a post only when it shows the post's action row (x's media viewers), not likes, report, …
+      const isViewer = (dialog) => !!dialog?.querySelector('[data-engagement-action="like"], [data-testid="like"], [data-testid="unlike"]');
+
       document.addEventListener('keydown', (e) => {
         if (!settings.ctrlC || e.code !== 'KeyC' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
         const el = document.activeElement;
         if (!el || el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName)) return;
         if (String(getSelection()) !== '') return;
+        if (underLayer(el)) return;
         // old layout focuses the article, x-web its [data-href] wrapper; x's media viewers have neither, so any status url.
         // a focused quoted post copies the post that quotes it, like the share menu does
         const base = el.closest(QUOTE)?.parentElement || el;
         const article = base.querySelector(':scope > article') || base.closest('article');
-        const post = article ? postOf(article) : el.closest('[role="dialog"]') && parse(location.pathname);
+        const post = article ? postOf(article) : isViewer(el.closest('[role="dialog"]')) && parse(location.pathname);
         if (!post) return;
         e.preventDefault();
         copy(post);

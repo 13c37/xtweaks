@@ -233,6 +233,25 @@ async def rules(p):
     check('R8 bare wrapper: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+    # rule 9: x's own layers work exactly as without the script
+    b, pg, st = await setup(p, 'new', '/nasa/status/1001', '?likes=1')
+    await pg.focus('#follow'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check('R9 a dialog that is no media viewer (likes list) on a status page keeps ctrl+c', got == [], got)
+    await pg.focus('[data-href="/nasa/status/1001"]'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check('R10 a focused post under an open x dialog keeps ctrl+c', got == [], got)
+    await b.close()
+    for layout in ('new', 'old'):
+        b, pg, st = await setup(p, layout)
+        await share(pg, layout, '#t1001')
+        focus = '#t1002' if layout == 'old' else '[data-href="/alice/status/1002"]'
+        await pg.focus(focus); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        check(f'R11 {layout}: a focused post under an open x menu keeps ctrl+c', got == [], got)
+        check(f'R12 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
 async def domains(p):
     cases = ((cfg(domain='o.fixupx.com'), 'o.fixupx.com', 'D1 preset domain'),
              (cfg(domain='custom', custom='g.fixupx.com'), 'g.fixupx.com', 'D2 custom domain'),
