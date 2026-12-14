@@ -96,6 +96,14 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.7
+
+- embed: the copy embed button sits after the download button, so the row reads share, download, copy embed.
+- embed: a share without a post behind it (a profile's share) keeps x's own copy link, and gets no button.
+- embed: ctrl + c in any of x's media viewers copies the post from the address, not only on photo and video pages.
+- embed: x-web posts without an inner article are found through their wrapper.
+- embed: ctrl + c leaves x's own layers alone: a post under an open menu or dialog, or a dialog that isn't a media viewer (likes, report), keeps x's ctrl + c.
+
 ### 0.3.6
 
 - save: the download button also shows in x's media viewer (a video or photo opened full screen), next to share, and saves that post's media.
