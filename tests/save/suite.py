@@ -195,11 +195,12 @@ async def goto(pg, url):
 async def ev(pg, js, arg=None): return await pg.evaluate(js, arg)
 
 async def buttons(pg):
-    """post id → [hover label, state, hidden, sits last in an action bar marked data-xt-save]"""
+    """post id → [hover label, state, hidden, sits right after share in an action bar marked data-xt-save]"""
     got = await ev(pg, """() => [...document.querySelectorAll('.xt-save-btn')].map((b) => {
         const bar = b.parentElement;
+        const share = b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]');
         return [b.closest('article')?.id.slice(1) ?? 'viewer', b.title, b.dataset.state, b.hidden,
-                bar.getAttribute('role') === 'group' && bar.lastElementChild === b && 'xtSave' in bar.dataset];
+                bar.getAttribute('role') === 'group' && !!share && 'xtSave' in bar.dataset];
     })""")
     return got
 
@@ -290,6 +291,9 @@ async def old_layout(p):
     await ev(pg, 'window.__addLate()'); await pg.wait_for_timeout(600)
     got = by_post(await buttons(pg)).get(P['late']['id'])
     check('A10 old layout: post loaded later over xhr gets a labelled button', 'TweetDetail' in st['gql'] and got == ['Download image', 'idle', False, True], got)
+    order = await ev(pg, f"""() => {{ const b = document.querySelector('#t{P['late']['id']} .xt-save-btn');
+        return [!!b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]'), b.nextElementSibling?.className, getComputedStyle(b.querySelector('svg')).width]; }}""")
+    check('A16 old layout: button goes right after share, before another script\'s button, and copies share\'s icon', order == [True, 'foreign', '20px'], order)
 
     await click(pg, 'emb'); state = await settle(pg, 'emb')
     got = await downloads(pg)
@@ -330,6 +334,9 @@ async def new_layout(p):
     await ev(pg, 'window.__addLate()'); await pg.wait_for_timeout(600)
     got = by_post(await buttons(pg)).get(P['late']['id'])
     check('B7 x-web: post loaded later over fetch gets a labelled button', got == ['Download image', 'idle', False, True], got)
+    order = await ev(pg, f"""() => {{ const b = document.querySelector('#t{P['late']['id']} .xt-save-btn');
+        return [!!b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]'), b.nextElementSibling?.className, getComputedStyle(b.querySelector('svg')).width]; }}""")
+    check('B12 x-web: button goes right after share, before another script\'s button, and copies share\'s icon', order == [True, 'foreign', '22px'], order)
 
     await click(pg, 'nasa'); await settle(pg, 'nasa'); await downloads(pg)
     await ev(pg, f"() => window.__recycle('{P['nasa']['id']}', '{P['spacex']['id']}')"); await pg.wait_for_timeout(300)
@@ -398,6 +405,46 @@ async def viewer(p):
     got = await downloads(pg)
     check('V10 old layout media viewer: downloads the video', got == [dl(best_video('vic1'), name('vic', 1, 'mp4'))], got)
     check('V11 old layout media viewer: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+IMM = '.immersive-item'
+
+async def imm_btns(pg):
+    """per immersive item: [hover label, state, sits right after share as the row's last child]"""
+    return await ev(pg, """() => [...document.querySelectorAll('.immersive-item')].map((it) => {
+        const b = it.querySelector('.xt-save-btn'); if (!b) return null;
+        return [b.title, b.dataset.state, b.parentElement.lastElementChild === b && b.previousElementSibling?.dataset.engagementAction === 'share']; })""")
+
+async def imm_settle(pg, i, t=8000):
+    try:
+        await pg.wait_for_function(f"() => document.querySelectorAll('{IMM}')[{i}].querySelector('.xt-save-btn').dataset.state !== 'loading'", timeout=t)
+    except PlaywrightTimeoutError:
+        pass
+
+async def immersive(p):
+    b, pg, st = await setup(p, 'new')
+    ids = [P['vic']['id'], P['spacex']['id'], P['emb']['id']]
+    await ev(pg, '(ids) => window.__openImmersive(ids)', ids); await pg.wait_for_timeout(300)
+    got = await imm_btns(pg)
+    check('I1 immersive feed (/mediaviewer): a button right after share in every item, labelled from that item\'s own media',
+          got[:2] == [['Download video', 'idle', True], ['Download 4 images', 'idle', True]] and got[2] is not None, got)
+    look = await ev(pg, f"""() => {{ const b = document.querySelector('{IMM} .xt-save-btn');
+        return [getComputedStyle(b.querySelector('svg')).width, getComputedStyle(b).height, getComputedStyle(b).color]; }}""")
+    check('I2 immersive feed: icon size, hit area and colour copied from share', look == ['20px', '40px', 'rgb(153, 153, 153)'], look)
+    await pg.click(f'{IMM} >> nth=1 >> .xt-save-btn'); await imm_settle(pg, 1)
+    got = [d['name'] for d in await downloads(pg)]
+    check("I3 immersive feed: an item downloads its own post, found from its media while the url still names another",
+          got == [name('spacex', n, e) for n, e in ((1, 'jpg'), (2, 'jpg'), (3, 'png'), (4, 'jpg'))], got)
+    await ev(pg, 'window.__scrollImmersive(2)'); await pg.wait_for_timeout(300)
+    await pg.click(f'{IMM} >> nth=2 >> .xt-save-btn'); await imm_settle(pg, 2)
+    got = await downloads(pg)
+    check('I4 immersive feed: an item without captured media takes the post in the url and the embed api',
+          got == [dl(orig('emb1'), name('emb', 1, 'jpg')), dl(orig('emb2'), name('emb', 2, 'jpg'))], got)
+    await ev(pg, 'window.__closeImmersive()')
+    await ev(pg, 'window.__profileShare()'); await pg.wait_for_timeout(300)
+    got = await ev(pg, "() => document.querySelectorAll('#profile .xt-save-btn').length")
+    check('I5 a share button that belongs to no post with media (profile header) gets no button', got == 0, got)
+    check('I6 immersive feed: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
 async def fallbacks(p):
@@ -571,7 +618,7 @@ async def second_copy(p):
 
 async def main():
     async with async_playwright() as p:
-        for part in (old_layout, new_layout, viewer, fallbacks, settings, gifs, modules, second_copy):
+        for part in (old_layout, new_layout, viewer, immersive, fallbacks, settings, gifs, modules, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

@@ -22,13 +22,15 @@ const media = (list) => list.map((m) => m.type === 'photo'
   : `<video preload="none" poster="https://pbs.twimg.com/${m.type === 'gif' ? 'tweet_video_thumb' : 'ext_tw_video_thumb'}/${m.key}.jpg"></video>`).join('');
 // quoted posts on the old layout are a clickable box without a link to the status
 const quote = (q) => q ? `<div role="link" tabindex="0"><div><span>@${q.user}</span></div><div>${media(q.media)}</div></div>` : '';
-const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
+const foreign = (p) => p.late ? '<div class="foreign"><button><svg viewBox="0 0 24 24" style="width:30px;height:30px;color:rgb(255,0,0)"><path d="M3 3h18v18H3z"></path></svg></button></div>' : '';
+// another script's button already after share in the late post, to check the shared order
+const actions = (p = {}) => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
   <div><button data-testid="reply">${icon}</button></div><div><button data-testid="retweet">${icon}</button></div>
   <div><button data-testid="like">${icon}</button></div><div><button data-testid="bookmark">${icon}</button></div>
-  <div><button aria-label="Share post">${icon}</button></div></div>`;
+  <div><button aria-label="Share post">${icon}</button></div>${foreign(p)}</div>`;
 const post = (p) => `<div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0" id="t${p.id}">
   <div><a href="/${p.user}">@${p.user}</a> · <a href="/${p.user}/status/${p.id}"><time datetime="2026-12-01T00:00:00.000Z">dec 1</time></a></div>
-  <div data-testid="tweetText">post ${p.id}</div><div>${media(p.media)}</div>${quote(p.quote)}${actions()}</article></div>`;
+  <div data-testid="tweetText">post ${p.id}</div><div>${media(p.media)}</div>${quote(p.quote)}${actions(p)}</article></div>`;
 document.addEventListener('click', (e) => { const a = e.target.closest('article'); if (a) window.__nav.push(a.id); });
 (async () => {
   const posts = (await (await fetch('/__test/posts.json')).json()).filter((p) => p.layouts.includes('old'));
