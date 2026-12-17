@@ -48,7 +48,7 @@ share → **copy embed link** on any post, then paste it into discord.
 
 ### download button
 
-click the download button in the action bar of a post, or next to share when a video or photo is open full screen.
+click the download button next to share: in the action bar of a post, when a video or photo is open full screen, or in the full-screen media feed.
 
 | setting | default | what it does |
 |---|---|---|
@@ -95,6 +95,11 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.3.8
+
+- save: the download button follows x's share button: every share of a post with media gets one next to it, now also in the full-screen media feed (`/mediaviewer`), each saving the post on that screen.
+- save: in posts the button sits right after share and copies share's look, so the row reads share, download, copy embed.
 
 ### 0.3.7
 

@@ -12,9 +12,8 @@ every script resolves "which post is this" in the same order:
 
 1. the closest post (`article`, or x-web's `[data-href]` wrapper),
 2. a status link inside it,
-3. the status id in the url: `/<user>/status/<id>` with any suffix (`/photo/n`, `/video/n`, `/mediaviewer`, …).
-
-controls outside any post (the media viewer's row) fall through to the url.
+3. for controls outside any post (media viewer, the `/mediaviewer` feed): the post whose media the control's screen shows, when the script knows it from captured data (xsave matches the media key in the img / poster url), so each slide of a feed gets its own post,
+4. the status id in the url: `/<user>/status/<id>` with any suffix (`/photo/n`, `/video/n`, `/mediaviewer`, …).
 
 ## 3. one order for added buttons
 
