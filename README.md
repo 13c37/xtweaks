@@ -97,6 +97,12 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.10
+
+- photo viewer: the optional post button sits right after share and the download / copy embed buttons, and takes share's size and colour, so it matches x in light, dim and dark.
+- photo viewer: in direct messages, a click on something drawn over a shared post's photo (x's reaction picker, menus) goes to that control instead of opening the viewer.
+- photo viewer: <kbd>v</kbd> does nothing while one of x's own dialogs or menus is open, so it no longer opens a post underneath (x's photo viewer still works).
+
 ### 0.3.9
 
 - volume: new tweak *wheel on volume*: scroll over a video's volume button or slider to change the volume, like on youtube. it steps x's own slider, so the mute button and the volume x keeps for the next video stay in step.

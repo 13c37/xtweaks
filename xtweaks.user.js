@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.9
+// @version      0.3.10
 // @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (vxtwitter, fixupx, …), a download button for original-quality photos, videos and GIFs, an original-size photo viewer (j / k, zip, copy), and the mouse wheel on a video's volume like on YouTube. Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -1303,7 +1303,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.57
+  // in sync with twOpenOriginalImage 0.1.58
   //
   // The MIT License (MIT)
   // 
@@ -5836,6 +5836,9 @@
                           // 操作性のため、「その他」メニュー("float:right;"指定)よりも左側に挿入
                           action_list.insertBefore( button_container, action_more );
                       }
+                      else if ( insert_after_share() ) {
+                          match_share_look();
+                      }
                       else {
                           action_list.appendChild( button_container );
                           
@@ -5854,6 +5857,45 @@
                       }
                   }
               } // end of insert_button()
+              
+              function get_share_button() {
+                  return [ ... action_list.querySelectorAll( '[data-engagement-action="share"], [data-testid="share"], button[aria-haspopup="menu"]' ) ].find( ( element ) => {
+                      return element.matches( '[data-engagement-action="share"], [data-testid="share"]' ) || ( ( ! element.closest( '[data-engagement-action]' ) ) && ( ! /retweet|caret/i.test( element.getAttribute( 'data-testid' ) || '' ) ) );
+                  } ) || null;
+              } // end of get_share_button()
+              
+              function insert_after_share() {
+                  // shared order of the author's scripts: share, download (xsave), copy embed link (xembed), open image (this)
+                  var share = get_share_button(),
+                      slot = share && [ ... action_list.children ].find( ( child ) => child.contains( share ) );
+                  
+                  if ( ! slot ) {
+                      return false;
+                  }
+                  while ( slot.nextElementSibling && slot.nextElementSibling.matches( '.xt-save-btn, .xt-embed-btn, .xsave-btn, .xembed-btn' ) ) {
+                      slot = slot.nextElementSibling;
+                  }
+                  slot.after( button_container );
+                  return true;
+              } // end of insert_after_share()
+              
+              function match_share_look() {
+                  // size, hit area and colour from x's own share button, so light, dim and dark all match
+                  var share = get_share_button(),
+                      icon = share && share.querySelector( 'svg' ),
+                      size = icon && icon.getBoundingClientRect().width;
+                  
+                  if ( ! size ) {
+                      return;
+                  }
+                  var box = share.getBoundingClientRect().height;
+                  
+                  button.style.setProperty( '--' + SCRIPT_NAME + '-size', size + 'px' );
+                  if ( size < box ) {
+                      button.style.setProperty( '--' + SCRIPT_NAME + '-box', box + 'px' );
+                  }
+                  button.style.setProperty( '--' + SCRIPT_NAME + '-color', getComputedStyle( icon ).color );
+              } // end of match_share_look()
               
               add_event( button_container, 'reinsert', insert_button );
               
@@ -6247,6 +6289,15 @@
                   target_tweet = top_articles.find( ( article ) => get_button( article ) );
               }
               button = get_button( target_tweet );
+
+              // x's own layers (dialogs, menus, pickers) behave as without the script: while one is open, v doesn't reach
+              // through it to a post underneath. x's photo viewer (/status/<id>/photo/N) shows the post v opens, so it stays.
+              const x_layer = to_array( d.querySelectorAll( '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]' ) )
+                  .find( ( layer ) => ( 0 < layer.getClientRects().length ) && ( ! layer.closest( '[id^="' + SCRIPT_NAME + '_"], [data-twooi-click]' ) ) );
+
+              if ( x_layer && ( ! /\/status\/\d+\/(?:photo|video)\/\d+/.test( location.pathname ) ) && ! ( target_tweet && x_layer.contains( target_tweet ) ) ) {
+                  return;
+              }
           }
           else if ( is_react_twitter() ) {
               // TODO: React 版 Twitter の Gallery 表示には未対応
@@ -6448,6 +6499,17 @@
           
           if ( ( ! img ) || img.classList.contains( SCRIPT_NAME + '_touched' ) || img.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
               return null;
+          }
+          // elementsFromPoint() also lists what lies under an overlay (x's reaction picker, menus, popovers): the photo counts
+          // only when everything stacked above it belongs to its own tile (x's click layers do), not to something drawn over it.
+          if ( ! ( target && target.closest && target.closest( NEW_X_PHOTO_IMG_SELECTOR ) ) ) {
+              const
+                  tile = img.closest( 'a[href], [data-href], [role="link"], [data-testid="post-single-media"]' ) || img.parentElement,
+                  above = point_elements.slice( 0, point_elements.indexOf( img ) );
+
+              if ( above.some( ( element ) => ! tile.contains( element ) ) ) {
+                  return null;
+              }
           }
           const get_status_ids = ( container ) => {
               const found = new Map(); // post id → user
@@ -6863,18 +6925,18 @@
               if ( is_react_twitter() ) {
                   // Match X's own action bar (font, colour, hover circle)
                   css_rule_lines.push( '.' + SCRIPT_NAME + 'Button{display:flex; align-items:center; float:none !important;}' );
-                  css_rule_lines.push( button_selector + '{display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:34px; height:34px; min-height:34px; margin:0 !important; padding:0 8px; border:0; border-radius:9999px; background:transparent; color:rgb(83, 100, 113); font-family:TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:13px; font-weight:400; line-height:16px; white-space:nowrap; cursor:pointer; transition:color .2s, background-color .2s; -webkit-font-smoothing:antialiased;}' );
-                  css_rule_lines.push( button_selector + ':not(:has(.' + SCRIPT_NAME + '-label)){width:34px; padding:0;}' );
-                  css_rule_lines.push( button_selector + ' .' + SCRIPT_NAME + '-icon{width:18.75px; height:18.75px; flex:none; fill:currentColor;}' );
+                  css_rule_lines.push( button_selector + '{display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:var(--' + SCRIPT_NAME + '-box, 34px); height:var(--' + SCRIPT_NAME + '-box, 34px); min-height:var(--' + SCRIPT_NAME + '-box, 34px); margin:0 !important; padding:0 8px; border:0; border-radius:9999px; background:transparent; color:var(--' + SCRIPT_NAME + '-color, rgb(83, 100, 113)); font-family:TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:13px; font-weight:400; line-height:16px; white-space:nowrap; cursor:pointer; transition:color .2s, background-color .2s; -webkit-font-smoothing:antialiased;}' );
+                  css_rule_lines.push( button_selector + ':not(:has(.' + SCRIPT_NAME + '-label)){width:var(--' + SCRIPT_NAME + '-box, 34px); padding:0;}' );
+                  css_rule_lines.push( button_selector + ' .' + SCRIPT_NAME + '-icon{width:var(--' + SCRIPT_NAME + '-size, 18.75px); height:var(--' + SCRIPT_NAME + '-size, 18.75px); flex:none; fill:currentColor;}' );
                   css_rule_lines.push( button_selector + ':hover{color:rgb(29, 155, 240); background-color:rgba(29, 155, 240, 0.1);}' );
                   css_rule_lines.push( button_selector + ':focus{outline:none;}' );
                   css_rule_lines.push( button_selector + ':focus-visible{outline:2px solid rgba(29, 155, 240, 0.6); outline-offset:-2px;}' );
-                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{color:rgb(113, 118, 123);}' );
+                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{color:var(--' + SCRIPT_NAME + '-color, rgb(113, 118, 123));}' );
                   css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + ':hover{color:rgb(29, 155, 240);}' );
                   if ( is_new_x_client() ) {
                       // new client: x's own colour tokens (follow its theme and accent colour); the values above stay as fallback.
                       // ':root body' matches the specificity of the body[data-nightmode] rules above, so these win
-                      css_rule_lines.push( ':root body ' + button_selector + '{color:var(--x-fg-secondary, rgb(83, 100, 113)); font-family:var(--x-font-sans, ' + FONT_FAMILY + ');}' );
+                      css_rule_lines.push( ':root body ' + button_selector + '{color:var(--' + SCRIPT_NAME + '-color, var(--x-fg-secondary, rgb(83, 100, 113))); font-family:var(--x-font-sans, ' + FONT_FAMILY + ');}' );
                       css_rule_lines.push( ':root body ' + button_selector + ':hover{color:var(--x-fg-brand, rgb(29, 155, 240)); background-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 10%, transparent);}' );
                       css_rule_lines.push( ':root body ' + button_selector + ':focus-visible{outline-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 60%, transparent);}' );
                   }
