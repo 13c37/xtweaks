@@ -33,6 +33,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - the settings panel follows [docs/settings-panel.md](docs/settings-panel.md), the shared layout and behaviour for all 13c37 script panels (xtweaks, xembed, xsave, twOpenOriginalImage); change it there first, then in every script.
 - how modules hook into x's pages (where buttons go, finding the post, feedback, defaults, selectors) follows [docs/x-ui-rules.md](docs/x-ui-rules.md), shared by all 13c37 x scripts; change it there first, then in every script.
 - a module that should also run on photo pages (`pbs.twimg.com/media/…`) sets `imagePages: true`; there the others don't start and there is no settings menu.
+- a module without a single script (volume) lives only here and has no sync marker.
 - each module stays a faithful port of its single script; how fixes move between them: [fixes between xtweaks and the single scripts](#fixes-between-xtweaks-and-the-single-scripts).
 - a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …, for the viewer the `#twOpenOriginalImage_touched` element) and sets it itself, so whichever runs first wins.
 - the viewer module is twOpenOriginalImage's code unchanged inside `viewer()`; only its settings moved into the shared panel. copy fixes between the two as they are, in the single script's style.
