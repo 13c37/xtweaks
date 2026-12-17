@@ -3,7 +3,7 @@
 // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
 // viewer() below is that script's code, unchanged except for its guard message. only the settings
 // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-// in sync with twOpenOriginalImage 0.1.59
+// in sync with twOpenOriginalImage 0.1.60
 //
 // The MIT License (MIT)
 // 
@@ -29,6 +29,7 @@ defineModule((() => {
     DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT: 'download_one',
     DISPLAY_OVERLAY: true,
     SWAP_IMAGE_URL: false,
+    VIEWER_CAROUSEL: false,
     DISPLAY_ORIGINAL_BUTTONS: false,
     BUTTON_TEXT: '',
     DOWNLOAD_HELPER_SCRIPT_IS_VALID: true,
@@ -64,6 +65,7 @@ defineModule((() => {
       ['viewer', [
         ['DISPLAY_OVERLAY', 'open in overlay (same tab)', 'switch', 'off: a new tab'],
         ['SWAP_IMAGE_URL', 'load timeline photos in original size', 'switch', 'more data'],
+        ['VIEWER_CAROUSEL', 'one photo at a time, slide sideways (carousel)', 'switch'],
       ]],
       ['post button', [
         ['DISPLAY_ORIGINAL_BUTTONS', 'show a button on posts', 'switch'],
@@ -141,6 +143,7 @@ var OPTIONS = {
 ,   PLACE_MEDIA : true // true: clicks on photo grids (a profile's media tab, search → media)
 ,   PLACE_DM : true // true: clicks in direct messages
 ,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse like scrolling a page
+,   VIEWER_CAROUSEL : false // true: the viewer shows one photo at a time and slides sideways instead of scrolling
 ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
 ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
 ,   DOWNLOAD_ZIP_IS_VALID : true // true: ZIPダウンロード有効
@@ -2337,6 +2340,13 @@ function initialize( user_options ) {
                                 update_overlay_status( target_container );
                             }
                             
+                            if ( is_carousel_view() ) {
+                                if ( scroll_to ) {
+                                    carousel_show( target_container, smooth_scroll );
+                                }
+                                return;
+                            }
+                            
                             if ( ! scroll_to ) {
                                 return;
                             }
@@ -2371,7 +2381,7 @@ function initialize( user_options ) {
                                 // スクロール完了後にウェイトを設ける(mousemove等のイベントをすぐには発火させないため)
                                 lock_mouseover();
                             }
-                            image_overlay_container.scrollTop = offset;
+                            get_scroller().scrollTop = offset;
                         } // end of image_overlay_container_scroll_to()
                         
                         
@@ -2385,20 +2395,20 @@ function initialize( user_options ) {
                                 // スクロール完了後にウェイトを設ける(mousemove等のイベントをすぐには発火させないため)
                                 lock_mouseover();
                             }
-                            image_overlay_container.scrollLeft = offset;
+                            get_scroller().scrollLeft = offset;
                         } // end of image_overlay_container_horizontal_scroll_to()
                         
                         
                         function image_overlay_container_scroll_step( step ) {
                             image_overlay_container_scroll_to( {
-                                offset : image_overlay_container.scrollTop + step
+                                offset : get_scroller().scrollTop + step
                             } );
                         } // end of image_overlay_container_scroll_step()
                         
                         
                         function image_overlay_container_horizontal_scroll_step( step ) {
                             image_overlay_container_horizontal_scroll_to( {
-                                offset : image_overlay_container.scrollLeft + step
+                                offset : get_scroller().scrollLeft + step
                             } );
                         } // end of image_overlay_container_horizontal_scroll_step()
                         
@@ -2447,11 +2457,180 @@ function initialize( user_options ) {
                             direction = ( direction ) ? direction : 1;
                             
                             image_overlay_container_smooth_scroll( {
-                                scroll_height : image_overlay_container.clientHeight
+                                scroll_height : get_scroller().clientHeight
                             ,   step : direction * OPTIONS.SMOOTH_SCROLL_STEP - top_offset 
                             } );
                         
                         } // end of image_overlay_container_page_step()
+                        
+                        
+                        function get_scroller() {
+                            // carousel: the viewer itself never scrolls, a photo bigger than the window scrolls in its own slot
+                            return ( is_carousel_view() && image_overlay_container.querySelector( '.image-link-container.current' ) ) || image_overlay_container;
+                        } // end of get_scroller()
+                        
+                        
+                        function carousel_show( target_container, animate ) {
+                            var containers = to_array( image_overlay_image_container.querySelectorAll( '.image-link-container' ) ),
+                                index = containers.indexOf( target_container ),
+                                style = image_overlay_image_container.style;
+                            
+                            if ( index < 0 ) {
+                                return;
+                            }
+                            // opening on photo 4 puts it in place at once; moving to another photo slides
+                            image_overlay_image_container.classList.toggle( 'no-transition', ! animate );
+                            style.setProperty( '--' + SCRIPT_NAME + '-index', index );
+                            style.setProperty( '--' + SCRIPT_NAME + '-drag', '0px' );
+                            
+                            // decode the photos next to this one now, so sliding to them never waits for a decode
+                            [ index - 1, index + 1 ].forEach( function ( neighbour_index ) {
+                                var img = containers[ neighbour_index ] && containers[ neighbour_index ].querySelector( 'img.original-image' );
+                                
+                                if ( img && img.complete && img.naturalWidth && ( typeof img.decode == 'function' ) ) {
+                                    img.decode().catch( function () {} );
+                                }
+                            } );
+                        } // end of carousel_show()
+                        
+                        
+                        function can_scroll( element, horizontal, delta ) {
+                            var position = horizontal ? element.scrollLeft : element.scrollTop,
+                                max = horizontal ? ( element.scrollWidth - element.clientWidth ) : ( element.scrollHeight - element.clientHeight );
+                            
+                            return ( delta < 0 ) ? ( 0 < position ) : ( position < max - 1 );
+                        } // end of can_scroll()
+                        
+                        
+                        var carousel_wheel_until = 0;
+                        
+                        function carousel_wheel( event ) {
+                            // one wheel gesture (a notch, or a touchpad swipe with its momentum) moves one photo
+                            var slide = image_overlay_container.querySelector( '.image-link-container.current' ),
+                                horizontal = Math.abs( event.deltaY ) < Math.abs( event.deltaX ),
+                                delta = horizontal ? event.deltaX : event.deltaY,
+                                now = Date.now(),
+                                in_gesture = now < carousel_wheel_until;
+                            
+                            if ( slide && slide.contains( event.target ) && can_scroll( slide, horizontal, delta ) ) {
+                                return; // a photo bigger than the window scrolls first (overscroll-behavior keeps it inside)
+                            }
+                            event.preventDefault();
+                            event.stopPropagation();
+                            
+                            if ( ! delta ) {
+                                return;
+                            }
+                            carousel_wheel_until = now + 200;
+                            if ( in_gesture ) {
+                                return;
+                            }
+                            image_overlay_container_image_step( ( 0 < delta ) ? 1 : -1 );
+                        } // end of carousel_wheel()
+                        
+                        image_overlay_container.addEventListener( 'wheel', function ( event ) {
+                            if ( is_carousel_view() ) {
+                                carousel_wheel( event );
+                            }
+                        }, { passive : false } );
+                        
+                        
+                        // drag or swipe sideways: the row follows the pointer, then snaps to a photo
+                        ( function () {
+                            var swipe = null,
+                                frame = 0;
+                            
+                            function set_drag( dx ) {
+                                swipe.dx = dx;
+                                if ( frame ) {
+                                    return;
+                                }
+                                frame = w.requestAnimationFrame( function () {
+                                    frame = 0;
+                                    if ( swipe ) {
+                                        image_overlay_image_container.style.setProperty( '--' + SCRIPT_NAME + '-drag', swipe.dx + 'px' );
+                                    }
+                                } );
+                            } // end of set_drag()
+                            
+                            function end_swipe( event ) {
+                                if ( ( ! swipe ) || ( event.pointerId != swipe.id ) ) {
+                                    return;
+                                }
+                                var ended = swipe;
+                                
+                                swipe = null;
+                                w.cancelAnimationFrame( frame );
+                                frame = 0;
+                                if ( ! ended.moving ) {
+                                    return;
+                                }
+                                image_overlay_image_container.classList.remove( 'no-transition' );
+                                
+                                var dx = ended.dx,
+                                    speed = Math.abs( dx ) / Math.max( 1, event.timeStamp - ended.time ),
+                                    go = ( event.type == 'pointerup' ) && ( ( ended.width * 0.2 < Math.abs( dx ) ) || ( ( 0.5 < speed ) && ( 30 < Math.abs( dx ) ) ) );
+                                
+                                if ( go && ! ended.at_end( dx ) ) {
+                                    image_overlay_container_image_step( ( dx < 0 ) ? 1 : -1 );
+                                }
+                                else {
+                                    image_overlay_image_container.style.setProperty( '--' + SCRIPT_NAME + '-drag', '0px' ); // snap back
+                                }
+                            } // end of end_swipe()
+                            
+                            add_event( image_overlay_image_container, 'pointerdown', function ( event ) {
+                                if ( ( ! is_carousel_view() ) || ( ! event.isPrimary ) || ( event.button != 0 ) || ( event.target.closest && event.target.closest( '.download-link-container' ) ) ) {
+                                    return;
+                                }
+                                var containers = to_array( image_overlay_image_container.querySelectorAll( '.image-link-container' ) ),
+                                    index = containers.indexOf( image_overlay_container.querySelector( '.image-link-container.current' ) );
+                                
+                                swipe = {
+                                    id : event.pointerId
+                                ,   x : event.clientX
+                                ,   y : event.clientY
+                                ,   dx : 0
+                                ,   moving : false
+                                ,   time : event.timeStamp
+                                ,   width : image_overlay_image_container.clientWidth
+                                    // no wrap-around by dragging: past the first or last photo the row only gives a little
+                                ,   at_end : ( dx ) => ( ( 0 < dx ) && ( index <= 0 ) ) || ( ( dx < 0 ) && ( containers.length - 1 <= index ) )
+                                };
+                            } );
+                            
+                            add_event( image_overlay_image_container, 'pointermove', function ( event ) {
+                                if ( ( ! swipe ) || ( event.pointerId != swipe.id ) ) {
+                                    return;
+                                }
+                                var dx = event.clientX - swipe.x,
+                                    dy = event.clientY - swipe.y;
+                                
+                                if ( ! swipe.moving ) {
+                                    if ( ( Math.abs( dx ) < 8 ) || ( Math.abs( dx ) <= Math.abs( dy ) ) ) {
+                                        if ( 8 <= Math.abs( dy ) ) {
+                                            swipe = null; // vertical: leave it to the photo's own scrolling
+                                        }
+                                        return;
+                                    }
+                                    swipe.moving = true;
+                                    swipe.x = event.clientX; // start following from here, without a jump
+                                    swipe.time = event.timeStamp;
+                                    dx = 0;
+                                    image_overlay_image_container.classList.add( 'no-transition' );
+                                    try {
+                                        image_overlay_image_container.setPointerCapture( event.pointerId );
+                                    }
+                                    catch ( error ) {
+                                    }
+                                }
+                                event.preventDefault();
+                                set_drag( swipe.at_end( dx ) ? ( dx / 4 ) : dx );
+                            } );
+                            
+                            add_event( image_overlay_image_container, 'pointerup', end_swipe );
+                            add_event( image_overlay_image_container, 'pointercancel', end_swipe );
+                        } )();
                         
                         
                         function image_overlay_container_image_init() {
@@ -2484,7 +2663,7 @@ function initialize( user_options ) {
                                 
                                 
                                 function set_focus_mouseover( event ) {
-                                    if ( mouseover_is_locked() ) {
+                                    if ( mouseover_is_locked() || is_carousel_view() ) {
                                         return;
                                     }
                                     set_image_container_to_current( image_link_container );
@@ -2660,11 +2839,19 @@ function initialize( user_options ) {
                         
                         add_event( image_overlay_container, 'scroll-left', function () {
                             clear_timerid_list();
+                            if ( is_carousel_view() && ! can_scroll( get_scroller(), true, -1 ) ) {
+                                image_overlay_container_image_step( -1 );
+                                return;
+                            }
                             image_overlay_container_horizontal_scroll_step( - OPTIONS.SCROLL_STEP );
                         } );
                         
                         add_event( image_overlay_container, 'scroll-right', function () {
                             clear_timerid_list();
+                            if ( is_carousel_view() && ! can_scroll( get_scroller(), true, 1 ) ) {
+                                image_overlay_container_image_step( 1 );
+                                return;
+                            }
                             image_overlay_container_horizontal_scroll_step( OPTIONS.SCROLL_STEP );
                         } );
                         
@@ -3114,7 +3301,7 @@ function initialize( user_options ) {
                         return;
                     }
                     // the clicked photo and everything above it are ready -> show the viewer now
-                    if ( loaded_flags.slice( 0, start_index + 1 ).every( Boolean ) ) {
+                    if ( loaded_flags.slice( options.carousel ? start_index : 0, start_index + 1 ).every( Boolean ) ) {
                         ready_fired = true;
                         if ( typeof callback == 'function' ) {
                             callback();
@@ -3172,12 +3359,21 @@ function initialize( user_options ) {
                     load_order.push( ci );
                 }
             }
+            if ( options.carousel ) {
+                // carousel: the photos next to the clicked one come next, they are the ones a slide reveals
+                load_order.sort( ( a, b ) => ( Math.abs( a - start_index ) - Math.abs( b - start_index ) ) || ( b - a ) );
+            }
             if ( loaders[ start_index ] ) {
                 loaders[ start_index ]();
             }
             // don't let one slow photo hold back the others for long
             setTimeout( release_first_load, 1500 );
         } // end of add_images_to_page()
+        
+        
+        function is_carousel_view() {
+            return image_overlay_container.classList.contains( SCRIPT_NAME + '_carousel' );
+        } // end of is_carousel_view()
         
         
         function update_overlay_status( target_container ) {
@@ -3245,6 +3441,9 @@ function initialize( user_options ) {
                     // Keep the wheel inside the viewer: only let it through while the viewer itself can still scroll
                     // that way. Uses clientHeight + 1px tolerance: at 125% zoom the old getBoundingClientRect() height
                     // was fractional, the "at the bottom" check never matched, and scrolling down leaked to X.
+                    if ( is_carousel_view() ) {
+                        return; // the carousel's own wheel handler moves between photos
+                    }
                     var container = image_overlay_container,
                         delta_y = event.deltaY,
                         can_scroll = ( getComputedStyle( container ).overflowY != 'hidden' ) && ( 1 < container.scrollHeight - container.clientHeight );
@@ -3328,6 +3527,9 @@ function initialize( user_options ) {
             image_overlay_image_container_style.visibility = 'hidden';
             clear_node( image_overlay_image_container );
             
+            // carousel: decided per opening, so a changed setting applies the next time the viewer opens
+            image_overlay_container.classList.toggle( SCRIPT_NAME + '_carousel', !! OPTIONS.VIEWER_CAROUSEL );
+            
             image_overlay_close_link.href = tweet_url;
             image_overlay_close_link.title = OPTIONS.CLOSE_TEXT + ( title ? ' \u2014 ' + title : '' );
             image_overlay_close_link.setAttribute( 'data-title', title || '' ); // the post text alone, for the zip
@@ -3355,6 +3557,7 @@ function initialize( user_options ) {
             
             add_images_to_page( img_urls, tweet_url, image_overlay_image_container, {
                 start_img_url : start_img_url
+            ,   carousel : is_carousel_view()
             ,   is_current : is_current_session
             ,   on_progress : ( loaded, total ) => { if ( is_current_session() ) { set_loading_text( loaded, total ); } }
             ,   callback : function () {
@@ -3515,7 +3718,8 @@ function initialize( user_options ) {
                         return false;
                     }
                     
-                    var first_element_top_offset = parseInt( getComputedStyle( image_overlay_container ).paddingTop ) + get_element_position( first_image ).y - get_element_position( image_overlay_image_container ).y,
+                    // carousel: photos are centred in their slot, so their top says nothing about the room above them
+                    var first_element_top_offset = parseInt( getComputedStyle( image_overlay_container ).paddingTop ) + ( is_carousel_view() ? 0 : ( get_element_position( first_image ).y - get_element_position( image_overlay_image_container ).y ) ),
                         maxWidth = w.innerWidth - 16, // TODO: スクロールバーの幅分を自動で調整したい
                         maxHeight_with_scrollbar = w.innerHeight - first_element_top_offset - 4, // TODO: パディング分を自動で調整したい
                         maxHeight = maxHeight_with_scrollbar, // TODO: スクロールバーの幅分を自動で調整したい
@@ -3570,7 +3774,8 @@ function initialize( user_options ) {
                         return false;
                     }
                     
-                    var first_element_top_offset = parseInt( getComputedStyle( image_overlay_container ).paddingTop ) + get_element_position( first_image ).y - get_element_position( image_overlay_image_container ).y,
+                    // carousel: photos are centred in their slot, so their top says nothing about the room above them
+                    var first_element_top_offset = parseInt( getComputedStyle( image_overlay_container ).paddingTop ) + ( is_carousel_view() ? 0 : ( get_element_position( first_image ).y - get_element_position( image_overlay_image_container ).y ) ),
                         maxWidth = w.innerWidth,
                         maxHeight = w.innerHeight - first_element_top_offset - 4, // TODO: パディング分を自動で調整したい
                         image_list = to_array( image_overlay_image_container.querySelectorAll( 'img.original-image' ) );
@@ -3737,6 +3942,7 @@ function initialize( user_options ) {
                     set_help_label( help, OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE + OPTIONS[ help_image_size_types[ next_size ] ] );
                     
                     image_size = next_size;
+                    image_overlay_container.setAttribute( 'data-image-size', next_size ); // for the carousel's css
                     
                     fire_event( image_overlay_container, 'lock-mouseover' ); // current 要素を変更しないようにロックしておく
                     
@@ -5745,6 +5951,18 @@ function initialize( user_options ) {
         css_rule_lines.push( header_selector + ' .help-copy[data-result="busy"]{color:rgb(179, 128, 0) !important;}' );
         css_rule_lines.push( header_selector + '[data-nightmode="true"] .help-copy[data-result="busy"]{color:rgb(255, 212, 0) !important;}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_container{overscroll-behavior:contain;}' );
+        // carousel viewer (VIEWER_CAROUSEL): the photos sit side by side and the row moves with a transform only
+        // (composited, no layout per frame). '!important' wins over the inline sizes the size modes set.
+        var carousel_selector = '#' + SCRIPT_NAME + '_image_overlay_container.' + SCRIPT_NAME + '_carousel';
+        css_rule_lines.push( carousel_selector + '{overflow:hidden !important; overflow:clip !important;}' );
+        css_rule_lines.push( carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container{display:flex; height:100% !important; transform:translate3d(calc(var(--' + SCRIPT_NAME + '-index, 0) * -100% + var(--' + SCRIPT_NAME + '-drag, 0px)), 0, 0); transition:transform .3s cubic-bezier(.22, .61, .36, 1); will-change:transform; touch-action:pan-y pinch-zoom; user-select:none;}' );
+        css_rule_lines.push( carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container.no-transition{transition:none;}' );
+        css_rule_lines.push( carousel_selector + ' .image-link-container{flex:0 0 100%; box-sizing:border-box; width:100% !important; height:100% !important; min-height:0 !important; margin:0 !important; padding:0 !important; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column;}' );
+        // auto margins centre the photo and, unlike align/justify centring, never cut off one taller than the window
+        css_rule_lines.push( carousel_selector + ' .image-link{flex:none; margin:auto 0;}' );
+        // sizes that can be wider than the window: start at the left edge when wider, so all of the photo can be scrolled to
+        css_rule_lines.push( carousel_selector + ':is([data-image-size="full"], [data-image-size="fit-height"]) .image-link{width:max-content; margin:auto;}' );
+        css_rule_lines.push( '@media (prefers-reduced-motion: reduce){' + carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container{transition:none;}}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_loading{text-transform:lowercase;}' );
         
         to_array( d.querySelectorAll( 'style.' + SCRIPT_NAME + '-css-rule' ) ).forEach( function ( old_style_css_rull ) {

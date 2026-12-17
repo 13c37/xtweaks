@@ -490,6 +490,80 @@ async def new_client(p):
     check('N2 unknown layout, no photo list: the click goes to x as before', not await viewer_open(pg) and pg.url.endswith('/nasa/status/111/photo/3'), pg.url)
     await b.close()
 
+async def carousel(p):
+    """setting VIEWER_CAROUSEL: one photo at a time, moved sideways with a transform (no layout, no scrolling)."""
+    IC = '[class*=_image_overlay_image_container]'
+    on_screen = f"""()=>{{const w=innerWidth;return [...document.querySelectorAll('{OV} .image-link-container')].filter(s=>{{const r=s.getBoundingClientRect();return r.right>1&&r.left<w-1}}).map(s=>s.dataset.imageNumber)}}"""
+    shift = f"()=>new DOMMatrix(getComputedStyle(document.querySelector('{IC}')).transform).m41"
+    async def settle(): await pg.wait_for_timeout(700)
+    b,ctx,pg,st=await setup(p,cfg_query(VIEWER_CAROUSEL=True))
+    st['reqs'].clear()
+    await pg.click('[id="111"] a[href$="/photo/4"] img'); await ready(pg)
+    x0=await ev(pg,shift)
+    check('V1 carousel: opens on photo 4 already in place (no slide in from photo 1)', x0==-3*1280, x0)
+    await pg.wait_for_timeout(1500)
+    orig=[r[1] for r in st['reqs'] if r[3]]
+    check('V2 carousel: the photos next to the clicked one load right after it', orig[:3] in (['111_4','111_5','111_3'],['111_4','111_3','111_5']), orig[:4])
+    vis=await ev(pg,on_screen); s=await status(pg)
+    check('V3 carousel: exactly one photo on screen, the current one', vis==['4'] and s=='4 / 20', (vis,s))
+    box=await ev(pg,f"()=>{{const c=document.querySelector('{OV}');c.scrollTop=500;c.scrollLeft=500;return [c.scrollTop,c.scrollLeft,document.querySelector('{OV} .image-link-container.current').getBoundingClientRect().height]}}")
+    check('V4 carousel: the viewer itself never scrolls, a slot is one window high', box==[0,0,720-26], box)
+    fit=await ev(pg,f"()=>{{const i=document.querySelector('{OV} .image-link-container.current img'),r=i.getBoundingClientRect();return [r.top>=26,r.bottom<=innerHeight,r.left>=0,r.right<=innerWidth]}}")
+    check('V5 carousel: fit-window keeps the photo inside the window', all(fit), fit)
+    lay=await ev(pg,f"()=>[...document.querySelectorAll('{OV} .image-link-container')].map(s=>s.offsetLeft).join()")
+    tr=await ev(pg,f"()=>getComputedStyle(document.querySelector('{IC}')).transitionDuration")
+    check('V6 carousel: moves are animated (transform transition)', tr not in ('0s',''), tr)
+    await pg.keyboard.press('j'); await settle()
+    s1=await status(pg); v1=await ev(pg,on_screen); x1=await ev(pg,shift)
+    check('V7 carousel: j slides to the next photo', s1=='5 / 20' and v1==['5'] and x1==-4*1280, (s1,v1,x1))
+    lay2=await ev(pg,f"()=>[...document.querySelectorAll('{OV} .image-link-container')].map(s=>s.offsetLeft).join()")
+    check('V8 carousel: sliding is transform only, no layout change', lay==lay2)
+    await pg.keyboard.press('k'); await settle(); s2=await status(pg)
+    await pg.keyboard.press('ArrowRight'); await settle(); s3=await status(pg)
+    await pg.keyboard.press('ArrowLeft'); await settle(); s4=await status(pg)
+    check('V9 carousel: k, → and ← move one photo each', (s2,s3,s4)==('4 / 20','5 / 20','4 / 20'), (s2,s3,s4))
+    y0=await ev(pg,'scrollY')
+    await pg.mouse.move(640,400)
+    for _ in range(6): await pg.mouse.wheel(0,120); await pg.wait_for_timeout(30)
+    await settle(); s5=await status(pg)
+    check('V10 carousel: one wheel gesture moves one photo', s5=='5 / 20', s5)
+    await pg.wait_for_timeout(300)
+    await pg.mouse.wheel(0,-120); await settle(); s6=await status(pg)
+    check('V11 carousel: wheel up goes back', s6=='4 / 20', s6)
+    check('V12 carousel: the wheel never scrolls x', await ev(pg,'scrollY')==y0)
+    await pg.mouse.move(1000,400); await pg.mouse.down()
+    for x in range(1000,300,-50): await pg.mouse.move(x,405)
+    mid=await ev(pg,shift)
+    await pg.mouse.up(); await settle(); s7=await status(pg)
+    check('V13 carousel: the photo follows the mouse while dragging', -4*1280<mid<-3*1280, mid)
+    check('V14 carousel: dragging left goes to the next photo, viewer stays open', s7=='5 / 20' and await viewer_open(pg), s7)
+    await pg.mouse.move(400,400); await pg.mouse.down()
+    for x in range(400,460,10): await pg.mouse.move(x,400)
+    await pg.mouse.up(); await settle(); s8=await status(pg); x8=await ev(pg,shift)
+    check('V15 carousel: a short drag snaps back', s8=='5 / 20' and x8==-4*1280 and await viewer_open(pg), (s8,x8))
+    await pg.keyboard.press('s'); await pg.keyboard.press('s'); await pg.wait_for_timeout(400)
+    size=await ev(pg,f"()=>[...document.querySelectorAll('{HD} .help-item')].map(e=>e.textContent).find(t=>t.startsWith('[s]'))")
+    await pg.mouse.move(640,400); await pg.mouse.wheel(0,200); await settle()
+    sc=await ev(pg,f"()=>document.querySelector('{OV} .image-link-container.current').scrollTop"); s9=await status(pg)
+    left=await ev(pg,f"()=>{{const s=document.querySelector('{OV} .image-link-container.current');return s.querySelector('img').getBoundingClientRect().left+s.scrollLeft}}")
+    check('V21 carousel: a photo wider than the window can be scrolled to its left edge', left==0, left)
+    check('V16 carousel: a photo bigger than the window scrolls first (size full)', 'full' in (size or '') and sc>0 and s9=='5 / 20', (size,sc,s9))
+    await pg.keyboard.press('s'); await pg.keyboard.press('s'); await pg.wait_for_timeout(400)
+    cur=await ev(pg,f"()=>document.querySelector('{OV} .image-link-container.current')?.dataset.imageNumber")
+    check('V17 carousel: copy/download use the photo on screen', cur=='5', cur)
+    await close_viewer(pg)
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg)
+    s10=await status(pg); v10=await ev(pg,on_screen)
+    check('V18 carousel: reopening starts on the clicked photo', s10=='1 / 20' and v10==['1'], (s10,v10))
+    check('V19 carousel: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(VIEWER_CAROUSEL=True),reduced_motion='reduce')
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg)
+    tr=await ev(pg,f"()=>getComputedStyle(document.querySelector('{IC}')).transitionDuration")
+    await pg.keyboard.press('j'); await pg.wait_for_timeout(50); x=await ev(pg,shift)
+    check('V20 carousel: reduced motion jumps without animation', tr=='0s' and x==-1280, (tr,x))
+    await b.close()
+
 async def main():
   async with async_playwright() as p:
     # ---- A: 20-photo post, dark ----
@@ -514,6 +588,8 @@ async def main():
     check('A9 bar text all lowercase', hdr[0]==hdr[0].lower() and '[j]next' in hdr[0] and 'close [esc]' in hdr[0], hdr[0].replace('\n',' | '))
     fonts=await ev(pg,f"()=>[...new Set(['{HD} .help-item','[class$=_status_overlay]','[class$=_close_overlay]','[class$=_loading_text]','{OV} .download-link'].map(s=>{{const e=document.querySelector(s);return e?getComputedStyle(e).fontFamily.split(',')[0].trim():'missing'}}))]")
     check('A10 one font (Chirp) across bar/loading/download buttons', fonts==['TwitterChirp'], fonts)
+    cv=await ev(pg,f"()=>[document.querySelector('{OV}').className,getComputedStyle(document.querySelector('[class*=_image_overlay_image_container]')).display]")
+    check('A19 carousel is off by default (photos stacked, viewer scrolls)', 'carousel' not in cv[0] and cv[1]=='block', cv)
     # keys
     await pg.keyboard.press('j'); await pg.wait_for_timeout(700); s1=await status(pg)
     await pg.keyboard.press('j'); await pg.wait_for_timeout(700); s2=await status(pg)
@@ -599,7 +675,7 @@ async def main():
       const keys=[...sec.querySelectorAll('[data-key^="viewer."]')].map(e=>e.dataset.key.slice(7));
       const txt=sec.innerText+[...sec.querySelectorAll('option')].map(o=>o.textContent).join('')+[...sec.querySelectorAll('[placeholder]')].map(e=>e.placeholder).join('');
       return {on:sec.querySelector('[data-key=viewer]').checked, keys, lower:txt===txt.toLowerCase(), font:getComputedStyle(sec).fontFamily.split(',')[0]}}""")
-    check('E2 settings: the viewer has its switch (on) and 17 fields', r['on'] and len(r['keys'])==17 and 'OPERATION' not in r['keys'], r['keys'])
+    check('E2 settings: the viewer has its switch (on) and 18 fields', r['on'] and len(r['keys'])==18 and 'OPERATION' not in r['keys'], r['keys'])
     check('E3 settings: all viewer text lowercase', r['lower'])
     check('E4 settings: Chirp font', r['font']=='TwitterChirp', r['font'])
     r=await ev(pg,"""()=>{const k=n=>document.querySelector(`[data-key="viewer.${n}"]`),b=k('DISPLAY_ORIGINAL_BUTTONS'),t=k('BUTTON_TEXT'),was=t.disabled;
@@ -628,7 +704,7 @@ async def main():
 
     # ---- K: opening on a later photo jumps straight to it ----
     b,ctx,pg,st=await setup(p)
-    await ev(pg,f"""()=>{{window.__pos=[];const tick=()=>{{const o=document.querySelector('{OV}'),ic=o&&o.querySelector('[class$=_image_overlay_image_container]'),s=o&&o.querySelector('.image-link-container.start');
+    await ev(pg,f"""()=>{{window.__pos=[];const tick=()=>{{const o=document.querySelector('{OV}'),ic=o&&o.querySelector('[class*=_image_overlay_image_container]'),s=o&&o.querySelector('.image-link-container.start');
       if(o&&s&&getComputedStyle(o).display!='none'&&getComputedStyle(ic).visibility=='visible')__pos.push(Math.round(s.getBoundingClientRect().top));
       if(!window.__stop)requestAnimationFrame(tick)}};requestAnimationFrame(tick)}}""")
     await pg.click('[id="111"] a[href$="/photo/4"] img'); await ready(pg); await pg.wait_for_timeout(1500)
@@ -666,6 +742,9 @@ async def main():
     check('O6 bar says [c]copying… the moment c is pressed (yellow, dark bar), then [c]copied, then [c]copy', seq[:3]==['[c]copying… rgb(255, 212, 0)','[c]copied','[c]copy'], seq)
     check('O5 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
+
+    # ---- V: carousel viewer (setting VIEWER_CAROUSEL) ----
+    await carousel(p)
 
     # ---- F to J: x's redesigned web client ----
     await new_client(p)
