@@ -96,6 +96,12 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.10
+
+- photo viewer: the optional post button sits right after share and the download / copy embed buttons, and takes share's size and colour, so it matches x in light, dim and dark.
+- photo viewer: in direct messages, a click on something drawn over a shared post's photo (x's reaction picker, menus) goes to that control instead of opening the viewer.
+- photo viewer: <kbd>v</kbd> does nothing while one of x's own dialogs or menus is open, so it no longer opens a post underneath (x's photo viewer still works).
+
 ### 0.3.8
 
 - save: the download button follows x's share button: every share of a post with media gets one next to it, now also in the full-screen media feed (`/mediaviewer`), each saving the post on that screen.
