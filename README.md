@@ -79,6 +79,7 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 | click / alt + click / shift + click | all on one page / one per page / download selected | what each click does: all images on one page, one image per page, download selected image, download all images, download as zip, do nothing (not for a plain click) |
 | open in overlay (same tab) | on | off: opens a new tab |
 | load timeline photos in original size | off | sharper timeline photos, more data |
+| one photo at a time, slide sideways (carousel) | off | the viewer slides between photos instead of scrolling a long page |
 | show a button on posts | off | an icon button in the action bar of posts with photos |
 | label | empty | text on that button; empty = icon only |
 | download button on image pages | on | a download button on `pbs.twimg.com/media/…` pages |
@@ -96,6 +97,11 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.3.11
+
+- photo viewer: dragging a photo carousel with the mouse (new layout) no longer stutters when it comes to rest: it eases straight to the next photo in one motion, starting at the speed of the flick, instead of crawling a pixel at a time and then jumping back and forth for a frame.
+- photo viewer: new setting "one photo at a time, slide sideways (carousel)", off by default: the viewer shows one photo per slide and slides between them with j/k, the arrow keys, the mouse wheel or a drag/swipe, instead of scrolling a long page. the photos next to the one on screen load first. with reduced motion it jumps instead of sliding.
 
 ### 0.3.10
 
