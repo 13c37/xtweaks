@@ -97,6 +97,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.11
+
+- photo viewer: dragging a photo carousel with the mouse (new layout) no longer stutters when it comes to rest: it eases straight to the next photo in one motion, starting at the speed of the flick, instead of crawling a pixel at a time and then jumping back and forth for a frame.
+
 ### 0.3.10
 
 - photo viewer: the optional post button sits right after share and the download / copy embed buttons, and takes share's size and colour, so it matches x in light, dim and dark.

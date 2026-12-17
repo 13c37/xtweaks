@@ -352,9 +352,25 @@ async def new_client(p):
         check(f'L16 {name}: a click after dragging still opens the viewer on that photo', got==ids('1010',20) and s=='3 / 20', s)
         check(f'L17 {name}: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
-    # x's own layout: snap-center slides in a scroll-padding box, prev/next buttons that step from the geometry (x's carousel code)
     async def active(pg):
         return await ev(pg,f"()=>{{const s={sc},cs=getComputedStyle(s),r=s.getBoundingClientRect(),m=(r.left+parseFloat(cs.scrollPaddingLeft)+r.right-parseFloat(cs.scrollPaddingRight))/2;return [...s.children].map((c,i)=>{{const q=c.getBoundingClientRect();return [i+1,Math.round(q.left+q.width/2-m)]}}).sort((a,b)=>Math.abs(a[1])-Math.abs(b[1]))[0]}}")
+    # smooth: after a fling the carousel moves one way, never speeds up, and comes to rest (no crawl, no jump back and forth)
+    for q,name in [('','carousel'),('?snap=1&slides=1','snap carousel'),('?xsnap=1',"x layout")]:
+        b,ctx,pg,st=await setup(p,q,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        box=await pg.locator('#t1010 .overflow-x-auto > :nth-child(2)').bounding_box()
+        x0=box['x']+box['width']/2; y0=box['y']+box['height']/2
+        await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0-90,y0,steps=10)
+        await ev(pg,f"()=>{{window.__fr=[];const s={sc},f=()=>{{__fr.push(s.scrollLeft);if(__fr.length<120)requestAnimationFrame(f)}};requestAnimationFrame(f)}}")
+        await pg.mouse.up(); await pg.wait_for_timeout(2500)
+        fr=await ev(pg,'__fr'); d=[round(fr[i+1]-fr[i],2) for i in range(len(fr)-1)]; moving=[x for x in d if abs(x)>0.01]
+        one_way=all(x>=-0.01 for x in d) or all(x<=0.01 for x in d)
+        slowing=all(abs(moving[i+1])<=abs(moving[i])+1.01 for i in range(1,len(moving)-1))
+        check(f'L34 {name}: after a fling it moves one way, never speeds up, and rests', one_way and slowing and abs(d[-1])<0.01 and len(moving)>3, d[:40])
+        if 'snap' in q: check(f'L35 {name}: it rests on a photo with x\'s snap handed back', await ev(pg,f"()=>{sc}.style.scrollSnapType")=='' and (await on_photo(pg) if 'slides' in q else (await active(pg))[1]==0), None)
+        check(f'L36 {name}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+    # x's own layout: snap-center slides in a scroll-padding box, prev/next buttons that step from the geometry (x's carousel code)
     async def arrow(pg, which):
         await pg.click(f'#t1010 .x{which}'); await pg.wait_for_timeout(900)
         return await active(pg)
