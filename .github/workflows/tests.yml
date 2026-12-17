@@ -29,6 +29,7 @@ jobs:
       - run: python tests/embed/suite.py
       - run: python tests/save/suite.py
       - run: python tests/viewer/suite.py
+      - run: python tests/volume/suite.py
 
   actionlint:
     runs-on: ubuntu-latest

@@ -17,6 +17,7 @@ small tweaks for x (twitter) in one userscript, each with its own switch in one 
 | **embed links** | x's **copy link** copies `https://vxtwitter.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (vxtwitter.com, fixupx.com, o.fixupx.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
 | **download button** | one download button per post with media and in the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
 | **photo viewer** | click a photo to see all photos of the post in original size, one below the other: <kbd>j</kbd> / <kbd>k</kbd> to step through, download one or all, zip, copy as png. drag photo carousels with the mouse | [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
+| **wheel on volume** | scroll over a video's volume button or slider to turn it up or down in 5 % steps, like on youtube; anywhere else the wheel scrolls as usual | — |
 
 want only one tweak? the single scripts stay maintained.
 
@@ -101,6 +102,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - photo viewer: the optional post button sits right after share and the download / copy embed buttons, and takes share's size and colour, so it matches x in light, dim and dark.
 - photo viewer: in direct messages, a click on something drawn over a shared post's photo (x's reaction picker, menus) goes to that control instead of opening the viewer.
 - photo viewer: <kbd>v</kbd> does nothing while one of x's own dialogs or menus is open, so it no longer opens a post underneath (x's photo viewer still works).
+
+### 0.3.9
+
+- volume: new tweak *wheel on volume*: scroll over a video's volume button or slider to change the volume, like on youtube. it steps x's own slider, so the mute button and the volume x keeps for the next video stay in step.
 
 ### 0.3.8
 
