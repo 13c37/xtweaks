@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.11
+// @version      0.3.12
 // @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (vxtwitter, fixupx, …), a download button for original-quality photos, videos and GIFs, an original-size photo viewer (j / k, zip, copy), and the mouse wheel on a video's volume like on YouTube. Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -1303,7 +1303,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.60
+  // in sync with twOpenOriginalImage 0.1.61
   //
   // The MIT License (MIT)
   // 
@@ -2244,6 +2244,40 @@
       }
       return [];
   } // end of get_photo_urls_from_new_x_client()
+
+
+  function get_photo_urls_from_relay_store( element, tweet_id ) {
+      // [2026-12] x's media grid (a profile's media tab) gives each tile only the post's first photo, and the embed service
+      // answers 403. the whole post is in x's relay store on the page: the store hangs on a react provider far above the tile,
+      // a post is the record btoa( 'Tweet:' + id ), its photos are the records in media_entities2.
+      try {
+          const
+              el = element.wrappedJSObject || element, // Firefox: page-side properties are only visible through wrappedJSObject
+              fiber_key = Object.keys( el ).find( ( key ) => key.startsWith( '__reactFiber$' ) );
+
+          if ( ( ! fiber_key ) || ( ! tweet_id ) ) {
+              return [];
+          }
+          for ( let fiber = el[ fiber_key ], depth = 0; fiber && ( depth < 800 ); fiber = fiber.return, depth ++ ) {
+              const
+                  props = fiber.memoizedProps,
+                  environment = props && [ props, props.value, props.environment, props.value && props.value.environment ].find( ( candidate ) => candidate && ( typeof candidate.getStore == 'function' ) );
+
+              if ( environment ) {
+                  const
+                      source = environment.getStore().getSource(),
+                      record = source.get( btoa( 'Tweet:' + tweet_id ) ),
+                      refs = ( record && record.media_entities2 && record.media_entities2.__refs ) || [];
+
+                  return refs.map( ( ref ) => source.get( ref ) ).filter( ( media ) => media && media.type == 'photo' && media.media_url_https ).map( ( media ) => get_img_url_orig( media.media_url_https ) );
+              }
+          }
+      }
+      catch ( error ) {
+          log_debug( 'get_photo_urls_from_relay_store():', error );
+      }
+      return [];
+  } // end of get_photo_urls_from_relay_store()
 
 
   function get_tweet_link_on_new_x_client( tweet ) {
@@ -6782,21 +6816,34 @@
               
               const
                   tweet_url = new URL( '/' + match[ 1 ] + '/status/' + match[ 2 ], location.href ).href,
-                  photo_index = parseInt( match[ 3 ], 10 ) - 1;
+                  photo_index = parseInt( match[ 3 ], 10 ) - 1,
+                  tile_img = get_img_of_photo_link_on_new_x_client( photo_link ),
+                  show = ( img_urls ) => {
+                      const start_img_url = img_urls[ Math.min( Math.max( photo_index, 0 ), img_urls.length - 1 ) ];
+                      
+                      if ( OPTIONS.DISPLAY_OVERLAY ) {
+                          add_open_button.show_overlay( img_urls, tweet_url, '', start_img_url, photo_link.closest( 'article' ) || d.createElement( 'div' ), img_urls );
+                      }
+                      else {
+                          add_open_button.open_page( [ start_img_url ], tweet_url, '' );
+                      }
+                  },
+                  page_urls = get_photo_urls_from_relay_store( photo_link, match[ 2 ] );
               
+              // order: the post on the page (no request), the embed service, the photo that was clicked, x
+              if ( 0 < page_urls.length ) {
+                  show( page_urls );
+                  return;
+              }
               get_photo_urls_by_tweet_id( match[ 2 ] ).then( ( img_urls ) => {
+                  if ( ( img_urls.length <= 0 ) && tile_img ) {
+                      img_urls = [ get_img_url_orig( tile_img.src ) ];
+                  }
                   if ( img_urls.length <= 0 ) {
                       location.assign( photo_link.href ); // nothing to show: let x open it
                       return;
                   }
-                  const start_img_url = img_urls[ Math.min( Math.max( photo_index, 0 ), img_urls.length - 1 ) ];
-                  
-                  if ( OPTIONS.DISPLAY_OVERLAY ) {
-                      add_open_button.show_overlay( img_urls, tweet_url, '', start_img_url, photo_link.closest( 'article' ) || d.createElement( 'div' ), img_urls );
-                  }
-                  else {
-                      add_open_button.open_page( [ start_img_url ], tweet_url, '' );
-                  }
+                  show( img_urls );
               } );
           }, true );
           
