@@ -98,6 +98,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.13
+
+- lighter on long timelines: the save module now only looks at the posts x just changed instead of every post on the page each time, and save and embed size new buttons in one go, about 3x less script work while scrolling
+
 ### 0.3.11
 
 - photo viewer: dragging a photo carousel with the mouse (new layout) no longer stutters when it comes to rest: it eases straight to the next photo in one motion, starting at the speed of the flick, instead of crawling a pixel at a time and then jumping back and forth for a frame.
