@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.14
-// @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (vxtwitter, fixupx, …), a download button for original-quality photos, videos and GIFs, an original-size photo viewer (j / k, zip, copy), and the mouse wheel on a video's volume like on YouTube. Works on the old and the new x-web layout.
+// @version      0.3.15
+// @description  x (twitter) tweaks in one script, one switch each · embed links for discord and telegram · download photos, videos and gifs · original-size photo viewer · mouse wheel on video volume · old and new x layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xtweaks
@@ -318,7 +318,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.6
+  // in sync with xembed 1.0.8
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -659,7 +659,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.0
+  // in sync with xsave 1.8.3
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1395,7 +1395,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.61
+  // in sync with twOpenOriginalImage 0.1.62
   //
   // The MIT License (MIT)
   // 

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.14
-// @description  Small tweaks for x.com in one script, each with its own switch: embed links that show the post in Discord and Telegram (vxtwitter, fixupx, …), a download button for original-quality photos, videos and GIFs, an original-size photo viewer (j / k, zip, copy), and the mouse wheel on a video's volume like on YouTube. Works on the old and the new x-web layout.
+// @version      0.3.15
+// @description  x (twitter) tweaks in one script, one switch each · embed links for discord and telegram · download photos, videos and gifs · original-size photo viewer · mouse wheel on video volume · old and new x layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xtweaks
