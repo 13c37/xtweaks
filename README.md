@@ -98,6 +98,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.14
+
+- save: videos and gifs download again for posts the script did not catch while the page loaded: x's embed service now refuses lookups, so it reads the post from the data x already has on the page (xsave 1.8.2)
+
 ### 0.3.13
 
 - lighter on long timelines: the save module now only looks at the posts x just changed instead of every post on the page each time, and save and embed size new buttons in one go, about 3x less script work while scrolling

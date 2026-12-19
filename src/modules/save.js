@@ -526,8 +526,42 @@ defineModule((() => {
       unstyled = [];
     }
 
-    /** fills in a post the graphql capture missed (rendered before the hook, other endpoints) from x's public embed api */
-    async function resolve(id) {
+    /** a post's media from x's own relay store on the page: the store hangs on a react provider far above the post, a post is
+     * the record btoa('Tweet:' + id) and its media are linked records ({ __ref } / { __refs }) under media_entities2 */
+    function fromRelay(el, id) {
+      try {
+        const key = el && Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
+        for (let fiber = key && el[key], depth = 0; fiber && depth < 800; fiber = fiber.return, depth++) {
+          const p = fiber.memoizedProps;
+          const env = p && [p, p.value, p.environment, p.value?.environment].find((c) => typeof c?.getStore === 'function');
+          if (!env) continue;
+          const source = env.getStore().getSource();
+          const link = (v, n = 0) => {
+            if (!v || typeof v !== 'object' || n > 8) return v;
+            if (v.__ref) return link(source.get(v.__ref), n + 1);
+            if (v.__refs) return v.__refs.map((r) => link(source.get(r), n + 1));
+            if (Array.isArray(v)) return v.map((x) => link(x, n + 1));
+            return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, link(x, n + 1)]));
+          };
+          const list = link(source.get(btoa(`Tweet:${id}`))?.media_entities2);
+          return Array.isArray(list) ? list : [];
+        }
+      } catch (err) {
+        console.warn(LOG, 'save: relay store lookup failed', err);
+      }
+      return [];
+    }
+
+    /** fills in a post the graphql capture missed (rendered before the hook, other endpoints): x's relay store on the page
+     * first, then x's public embed api (answers 403 since 2026-12, kept in case it comes back) */
+    async function resolve(id, el) {
+      const list = fromRelay(el, id);
+      const found = list.map(toItem).filter(Boolean);
+      if (found.length) {
+        addKeys(id, list);
+        media.set(id, { user: '', items: found });
+        return;
+      }
       const add = (t) => {
         addKeys(t.id_str, t?.mediaDetails || []);
         const items = (t?.mediaDetails || []).map(toItem).filter(Boolean);
@@ -568,7 +602,7 @@ defineModule((() => {
       try {
         let jobs = collectJobs(article, tweetIds(article, scope));
         if (!jobs.length) {
-          for (const id of tweetIds(article, scope).keys()) if (!media.has(id)) await resolve(id);
+          for (const id of tweetIds(article, scope).keys()) if (!media.has(id)) await resolve(id, article || scope);
           jobs = collectJobs(article, tweetIds(article, scope));
         }
         if (!jobs.length) jobs = domPhotos(article);
