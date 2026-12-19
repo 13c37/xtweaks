@@ -98,6 +98,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.12
+
+- photo viewer: clicking a photo on a profile's media tab opens the viewer again instead of x's own: the photos of the post are read from the page, so it works even though x's embed service now refuses requests. if no photo list can be found, the clicked photo opens on its own.
+
 ### 0.3.11
 
 - photo viewer: dragging a photo carousel with the mouse (new layout) no longer stutters when it comes to rest: it eases straight to the next photo in one motion, starting at the speed of the flick, instead of crawling a pixel at a time and then jumping back and forth for a frame.
