@@ -616,9 +616,38 @@ async def second_copy(p):
     check('D2 second copy: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+async def relay(p):
+    b, pg, st = await setup(p, 'new')
+    # x-web keeps every loaded post in its relay store: normalized records, reached through react's fiber from what it rendered
+    await ev(pg, """(p) => {
+        const recs = new Map(); let n = 0;
+        const put = (rec) => { const id = 'r' + n++; recs.set(id, rec); return id; };
+        const media = p.media.map((m) => put({ ...m, video_info: m.video_info ? { __ref: put({ variants: { __refs: m.video_info.variants.map(put) } }) } : null }));
+        recs.set(btoa('Tweet:' + p.id), { media_entities2: { __refs: media } });
+        const env = { getStore: () => ({ getSource: () => ({ get: (id) => recs.get(id) }) }) };
+        document.getElementById('t' + p.id).__reactFiber$test = { memoizedProps: null, return: { memoizedProps: { value: env } } };
+    }""", {'id': P['gone']['id'], 'media': [media_item(m) for m in P['gone']['media']]})
+    await click(pg, 'gone'); state = await settle(pg, 'gone')
+    got = await downloads(pg)
+    syn = [s for s in st['syn'] if s[0] == P['gone']['id']]
+    check('R1 new layout: a post the capture missed takes its video from x\'s relay store, without the embed api',
+          state == 'done' and got == [dl(best_video('gone1'), name('gone', 1, 'mp4'))] and not syn, (state, got, syn))
+    # a change inside one post rescans that post only, not the whole timeline
+    seen = await ev(pg, """async () => {
+        const hit = new Set(), qsa = Element.prototype.querySelectorAll, arts = [...document.querySelectorAll('article')];
+        Element.prototype.querySelectorAll = function (...a) { const art = this.closest?.('article'); if (art) hit.add(art); return qsa.apply(this, a); };
+        arts[0].querySelector('p').append(document.createElement('span'));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        Element.prototype.querySelectorAll = qsa;
+        return [arts.length, hit.size, [...hit].every((a) => arts[0].contains(a) || a.contains(arts[0]))];
+    }""")
+    check('R2 a change inside one post rescans that post only', seen[0] > 3 and seen[1] >= 1 and seen[2], seen)
+    check('R3 relay: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
 async def main():
     async with async_playwright() as p:
-        for part in (old_layout, new_layout, viewer, immersive, fallbacks, settings, gifs, modules, second_copy):
+        for part in (old_layout, new_layout, viewer, immersive, fallbacks, settings, gifs, modules, second_copy, relay):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))
