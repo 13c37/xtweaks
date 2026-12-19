@@ -238,16 +238,28 @@ defineModule((() => {
       btn.xtTimer = setTimeout(() => setState(btn, 'idle'), 2000);
     }
 
+    // buttons waiting for the native look. scan() measures them all first, then styles them: reading layout between
+    // dom writes would force a fresh layout for every post
+    let unstyled = [];
+
     /** copy icon size, hit area and colour from x's share icon */
-    function matchNative(btn, share) {
-      const icon = share.querySelector('svg');
-      const size = icon?.getBoundingClientRect().width;
-      if (!size) return;
-      const box = share.getBoundingClientRect();
-      btn.style.setProperty('--xt-size', `${size}px`);
-      if (box.height > size) btn.style.setProperty('--xt-box', `${box.height}px`);
-      btn.style.setProperty('--xt-color', getComputedStyle(icon).color);
-      btn.dataset.styled = '';
+    function matchNative() {
+      const looks = unstyled.map(([, share]) => {
+        const icon = share.querySelector('svg');
+        const size = icon?.getBoundingClientRect().width;
+        if (!size) return null;
+        const box = share.getBoundingClientRect();
+        return { size, box: box.height > size ? box.height : 0, color: getComputedStyle(icon).color };
+      });
+      unstyled.forEach(([btn], i) => {
+        const look = looks[i];
+        if (!look) return;
+        btn.style.setProperty('--xt-size', `${look.size}px`);
+        if (look.box) btn.style.setProperty('--xt-box', `${look.box}px`);
+        btn.style.setProperty('--xt-color', look.color);
+        btn.dataset.styled = '';
+      });
+      unstyled = [];
     }
 
     function processBar(bar) {
@@ -262,7 +274,7 @@ defineModule((() => {
         while (slot?.nextElementSibling?.matches('.xt-save-btn')) slot = slot.nextElementSibling;
         slot ? slot.after(btn) : bar.append(btn);
       }
-      if (!('styled' in btn.dataset)) matchNative(btn, share);
+      if (!('styled' in btn.dataset)) unstyled.push([btn, share]);
     }
 
     // ── ctrl + c on a focused post ─────────────────────────────────────────
@@ -306,6 +318,7 @@ defineModule((() => {
         if (bar) bars.add(bar);
       }
       for (const bar of bars) processBar(bar);
+      matchNative();
     }
 
     new MutationObserver(queueScan).observe(document, { childList: true, subtree: true, characterData: true });

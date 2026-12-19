@@ -138,8 +138,8 @@ defineModule((() => {
       try {
         walk(typeof body === 'string' ? JSON.parse(body) : body);
       } catch {}
-      // data can arrive after the posts are drawn: relabel without waiting for the next dom change
-      queueScan();
+      // data can arrive after the posts are drawn: relabel every post without waiting for the next dom change
+      queueScan(true);
     }
 
     // ── network capture: graphql over fetch + xhr, plus x-web's ssr payloads ──
@@ -501,17 +501,29 @@ defineModule((() => {
       return `Download ${Object.entries(counts).map(([type, n]) => `${n} ${nouns[type][n === 1 ? 0 : 1]}`).join(' + ')}`;
     }
 
+    // buttons waiting for the native look. scan() measures them all first, then styles them: reading layout between
+    // dom writes would force a fresh layout for every post
+    let unstyled = [];
+
     /** copy icon size, hit area and colour from x's own share / bookmark icon in the same bar */
-    function matchNative(btn, bar) {
-      // share's icon first: other scripts' buttons may sit in the same bar
-      const icon = bar.querySelector(`:is(${SHARE_SELECTOR}) svg`) || [...bar.querySelectorAll('svg')].reverse().find((svg) => !btn.contains(svg));
-      const size = icon?.getBoundingClientRect().width;
-      if (!size) return;
-      const box = icon.closest('button, a, [role="button"]')?.getBoundingClientRect();
-      btn.style.setProperty('--xt-save-size', `${size}px`);
-      if (box?.height > size) btn.style.setProperty('--xt-save-box', `${box.height}px`);
-      btn.style.setProperty('--xt-save-color', getComputedStyle(icon).color);
-      btn.dataset.styled = '';
+    function matchNative() {
+      const looks = unstyled.map(([btn, bar]) => {
+        // share's icon first: other scripts' buttons may sit in the same bar
+        const icon = bar.querySelector(`:is(${SHARE_SELECTOR}) svg`) || [...bar.querySelectorAll('svg')].reverse().find((svg) => !btn.contains(svg));
+        const size = icon?.getBoundingClientRect().width;
+        if (!size) return null;
+        const box = icon.closest('button, a, [role="button"]')?.getBoundingClientRect();
+        return { size, box: box?.height > size ? box.height : 0, color: getComputedStyle(icon).color };
+      });
+      unstyled.forEach(([btn], i) => {
+        const look = looks[i];
+        if (!look) return;
+        btn.style.setProperty('--xt-save-size', `${look.size}px`);
+        if (look.box) btn.style.setProperty('--xt-save-box', `${look.box}px`);
+        btn.style.setProperty('--xt-save-color', look.color);
+        btn.dataset.styled = '';
+      });
+      unstyled = [];
     }
 
     /** fills in a post the graphql capture missed (rendered before the hook, other endpoints) from x's public embed api */
@@ -592,7 +604,7 @@ defineModule((() => {
         if (slot) slot.after(btn);
         else bar.append(btn);
       }
-      if (!('styled' in btn.dataset)) matchNative(btn, bar);
+      if (!('styled' in btn.dataset)) unstyled.push([btn, bar]);
       // x recycles article nodes: reset the button when it now belongs to another post
       const main = ids.keys().next().value || '';
       // the label follows the captured media, which can arrive after the button
@@ -606,28 +618,61 @@ defineModule((() => {
       btn.hidden = !show;
     }
 
+    // x changes the page many times per second, mostly inside one post (counts, media loading): a scan visits only the
+    // posts the dom changed in since the last one. new post data, another url or changed settings revisit every post
     let queued = false;
-    function queueScan() {
+    let full = true;
+    let path = '';
+    const changed = new Set();
+    function queueScan(all = false) {
+      if (all) full = true;
       if (queued) return;
       queued = true;
       requestAnimationFrame(scan);
     }
 
+    function changedArticles() {
+      const out = new Set();
+      const up = (el) => {
+        for (let a = el?.closest('article'); a; a = a.parentElement?.closest('article')) out.add(a);
+      };
+      for (const node of changed) {
+        if (!node.isConnected) continue;
+        up(node);
+        if (node.nodeType === 1) for (const a of node.querySelectorAll('article')) out.add(a);
+      }
+      changed.clear();
+      return out;
+    }
+
     function scan() {
       queued = false;
+      if (location.pathname !== path) {
+        path = location.pathname;
+        full = true;
+      }
+      const articles = full ? document.querySelectorAll('article') : changedArticles();
+      if (full) changed.clear();
+      full = false;
       // every post with its own action bar, x-web nests posts in an outer article; quoted posts never get one
-      for (const article of document.querySelectorAll('article')) {
-        if (!article.closest('[data-slot="embedded-tweet-frame"]')) process(article);
+      for (const article of articles) {
+        if (article.isConnected && !article.closest('[data-slot="embedded-tweet-frame"]')) process(article);
       }
       for (const share of document.querySelectorAll(SHARE_SELECTOR)) {
         if (!share.closest('article, .xt-save-btn')) process(null, share.closest('[role="group"]') || share.parentElement, share);
       }
+      matchNative();
     }
 
     new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (m.target.nodeName === 'SCRIPT') ingestSsr(m.target);
-        for (const node of m.addedNodes) if (node.nodeName === 'SCRIPT') ingestSsr(node);
+        for (const node of m.addedNodes) {
+          if (node.nodeName === 'SCRIPT') ingestSsr(node);
+          // an added element may hold whole posts; added text or a removed child changes the post it sits in
+          else changed.add(node.nodeType === 1 ? node : m.target);
+        }
+        if (m.removedNodes.length) changed.add(m.target);
       }
       queueScan();
     }).observe(document, { childList: true, subtree: true });
@@ -648,6 +693,6 @@ defineModule((() => {
       @keyframes xt-save-spin { to { transform: rotate(360deg); } }
     `);
 
-    return { refresh: queueScan };
+    return { refresh: () => queueScan(true) };
   }
 })());

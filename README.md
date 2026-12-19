@@ -98,6 +98,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.13
+
+- lighter on long timelines: the save module now only looks at the posts x just changed instead of every post on the page each time, and save and embed size new buttons in one go, about 3x less script work while scrolling
+
 ### 0.3.12
 
 - photo viewer: clicking a photo on a profile's media tab opens the viewer again instead of x's own: the photos of the post are read from the page, so it works even though x's embed service now refuses requests. if no photo list can be found, the clicked photo opens on its own.
