@@ -58,6 +58,17 @@ const status=/^\/[^/]+\/status\/(\d+)/.exec(location.pathname);
 const shownPosts=status?[POSTS[status[1]],POSTS['999']]:['111','222','333','555','666','777','1010'].map((id)=>POSTS[id]);
 // ?nohooks=1: a layout the script doesn't know (photo links outside any <article>)
 if(Q.get('nohooks')){column.innerHTML=filler(2)+'<section id="loose">'+[1,2,3,4].map(i=>`<div class="box"><a href="/nasa/status/111/photo/${i}"><img alt="" src="https://pbs.twimg.com/media/111_${i}?format=jpg&name=small"></a></div>`).join('')+'</section>'+filler(30);}
+// ?grid=1: a profile's media tab as x builds it (dec 2026): one tile per post with only its first photo, the whole post
+// sits in x's relay store, reached through a react provider far above the tile (record btoa('Tweet:'+id), photos in media_entities2)
+else if(Q.get('grid')){
+  column.innerHTML=filler(2)+'<ul id="grid"><li><div role="list">'+['111','222'].map(id=>`<div role="listitem"><div role="link"><a class="block" aria-labelledby="x" href="/nasa/status/${id}/photo/1"><img class="size-full object-cover" alt="" src="https://pbs.twimg.com/media/${id}_1?format=jpg&name=small"></a></div></div>`).join('')+'</div></li></ul>'+filler(30);
+  const REC={};
+  [['111',20],['222',1]].forEach(([id,n])=>{REC[btoa('Tweet:'+id)]={__typename:'Tweet',media_entities2:{__refs:Array.from({length:n},(_,i)=>'m'+id+'_'+i)}};for(let i=0;i<n;i++)REC['m'+id+'_'+i]={type:'photo',media_url_https:`https://pbs.twimg.com/media/${id}_${i+1}.jpg`};});
+  const env={getStore:()=>({getSource:()=>({get:(id)=>REC[id]})})};
+  let top={memoizedProps:{value:env},return:null};
+  for(let i=0;i<300;i++)top={memoizedProps:{},return:top};
+  if(!Q.get('nostore'))document.querySelectorAll('#grid a').forEach(a=>{a.__reactFiber$grid={memoizedProps:{href:a.getAttribute('href')},return:top};});
+}
 else column.innerHTML=filler(2)+shownPosts.map((o,i)=>(status&&i===0)?focalPost(o):timelinePost(o)).join('')+filler(30);
 shownPosts.forEach(addPostData);
 // a post that x renders later (endless scrolling)

@@ -487,8 +487,20 @@ async def new_client(p):
     await b.close()
     b,ctx,pg,st=await setup(p,'?nohooks=1&nosyn=1',**new)
     await pg.click(photo('/nasa/status/111/photo/3')); await pg.wait_for_timeout(1200)
-    check('N2 unknown layout, no photo list: the click goes to x as before', not await viewer_open(pg) and pg.url.endswith('/nasa/status/111/photo/3'), pg.url)
+    got=await shown(pg,1); s=await status(pg)
+    check('N2 unknown layout, no photo list: the viewer shows the photo that was clicked', got==['111_3'] and s=='1 / 1' and '/photo/' not in pg.url, (got,s,pg.url))
     await b.close()
+    # profile media tab as x builds it: each tile has only the first photo, the embed service refuses (403)
+    b,ctx,pg,st=await setup(p,'?grid=1&nosyn=1',path='/nasa/media',**new)
+    await ev(pg,'()=>__xhr.length=0')
+    await pg.click('#grid a[href="/nasa/status/111/photo/1"]'); got=await shown(pg,20); s=await status(pg); nav=await ev(pg,'__nav'); xhr=await ev(pg,'__xhr')
+    check('N5 media tab: a tile opens the whole post from x\'s page data, no x viewer', got==ids('111',20) and s=='1 / 20' and nav==[] and '/photo/' not in pg.url, (len(got),s,nav,pg.url))
+    check('N6 media tab: the page data needs no request to the embed service', not any('tweet-result' in u for u in xhr), xhr[:3])
+    check('N7 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?grid=1&nosyn=1&nostore=1',path='/nasa/media',**new)
+    await pg.click('#grid a[href="/nasa/status/111/photo/1"]'); got=await shown(pg,1); nav=await ev(pg,'__nav')
+    check('N8 media tab without page data or embed service: the clicked photo opens, not x\'s viewer', got==['111_1'] and nav==[] and '/photo/' not in pg.url, (got,nav,pg.url))
 
 async def carousel(p):
     """setting VIEWER_CAROUSEL: one photo at a time, moved sideways with a transform (no layout, no scrolling)."""
