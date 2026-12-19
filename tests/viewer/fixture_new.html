@@ -71,6 +71,21 @@ else if(Q.get('grid')){
 }
 else column.innerHTML=filler(2)+shownPosts.map((o,i)=>(status&&i===0)?focalPost(o):timelinePost(o)).join('')+filler(30);
 shownPosts.forEach(addPostData);
+// direct messages (/messages/..., /i/chat/...): a shared post is a card with its photos, no <article>, no ".../photo/N" link.
+// a transparent cover lies over the photos of the first card, like x's click layers. the loose photo at the end belongs to no post.
+// (shape assumed, not copied from x: the real dm cards could not be inspected)
+if(/^\/(messages|i\/chat)(\/|$)/.test(location.pathname)){
+  const dmImg=(id,i)=>`<img alt="Image" width="150" height="100" src="https://pbs.twimg.com/media/${id}_${i}?format=jpg&name=small">`;
+  column.innerHTML=filler(2)+'<div id="dm"><div id="dm-a" role="link" tabindex="0" data-href="/nasa/status/111"><div dir="auto">shared by NASA Artemis</div><div style="position:relative;display:flex">'+dmImg('111',1)+dmImg('111',2)+'<div class="cover" style="position:absolute;inset:0"></div></div></div>'
+    +'<div id="dm-b"><a href="/spacex/status/222"><div dir="auto">SpaceX</div>'+dmImg('222',1)+'</a></div>'
+    +'<div id="dm-c" role="link" tabindex="0" data-href="/carol/status/666"><div dir="auto">shared by Carol</div><div style="display:flex">'+dmImg('666',3)+dmImg('666',4)+'</div></div>'
+    +'<div id="dm-loose">'+dmImg('555',1)+'</div></div>'+filler(30);
+  // the real new chat (checked dec 2026): messages live in an open shadow root, a shared post is
+  // <a href="https://x.com/<user>/status/<id>"> with a [data-testid=post-single-media] tile around the photo
+  const host=document.createElement('div');host.id='dm-shadow';document.querySelector('#dm-loose').after(host);
+  host.attachShadow({mode:'open'}).innerHTML='<div data-dm-message-row data-testid="message-1"><a href="https://x.com/spacex/status/222"><div data-testid="post-single-media" role="button" aria-label="Media content" tabindex="0" style="width:240px">'+dmImg('222',1)+'</div></a></div>';
+  for(const img of document.querySelectorAll('#dm-c img'))img['__reactFiber$test']={memoizedProps:{},return:{memoizedProps:{mediaItems:items('666',6)}}};
+}
 // a post that x renders later (endless scrolling)
 // /i/keyboard_shortcuts: x's shortcut list in a modal, rendered a moment later like x's lazy chunk
 if(location.pathname==='/i/keyboard_shortcuts')setTimeout(()=>document.body.insertAdjacentHTML('beforeend','<div data-base-ui-portal=""><div role="dialog" data-slot="xds-modal-surface" aria-label="Keyboard shortcuts"><div class="flex flex-col gap-5 py-2">'+[['General',[['Show keyboard shortcuts','?']]],['Navigation',[['Next post','J'],['Previous post','K']]]].map(([c,items])=>`<div class="flex flex-col gap-2"><h3>${c}</h3><ul class="flex flex-col gap-1">${items.map(([l,k])=>`<li class="flex items-center justify-between gap-4"><span>${l}</span><kbd class="bg-secondary">${k}</kbd></li>`).join('')}</ul></div>`).join('')+'</div></div></div>'),300);

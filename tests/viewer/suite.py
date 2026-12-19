@@ -501,6 +501,59 @@ async def new_client(p):
     b,ctx,pg,st=await setup(p,'?grid=1&nosyn=1&nostore=1',path='/nasa/media',**new)
     await pg.click('#grid a[href="/nasa/status/111/photo/1"]'); got=await shown(pg,1); nav=await ev(pg,'__nav')
     check('N8 media tab without page data or embed service: the clicked photo opens, not x\'s viewer', got==['111_1'] and nav==[] and '/photo/' not in pg.url, (got,nav,pg.url))
+    await b.close()
+
+    # ---- Q: direct messages and the per-place switches ----
+    dm_img=lambda card,i: f'#{card} img[src*="_{i}?"]'
+    for path in ['/messages/123-456','/i/chat/123-456']:
+        b,ctx,pg,st=await setup(p,path=path,**new)
+        await pg.click('#dm-a .cover',position={'x':150,'y':30}); got=await shown(pg,20); s=await status(pg); info=await viewer_post(pg); nav=await ev(pg,'__nav')
+        check(f'Q1 {path}: a shared post\'s photo opens the viewer, whole post, x gets no click', got==ids('111',20) and nav==[], (len(got),nav))
+        check(f'Q2 {path}: viewer has the post url', info and info[0]=='https://x.com/nasa/status/111', info)
+        await close_viewer(pg)
+        await pg.click('#dm-b img'); got=await shown(pg,1); info=await viewer_post(pg)
+        check(f'Q3 {path}: photo inside the card link (no photo link), single photo', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
+        await close_viewer(pg)
+        await pg.click(dm_img('dm-c','4')); got=await shown(pg,6); s=await status(pg)
+        check(f'Q4 {path}: post data from the photo, opens on the clicked one', got==ids('666',6) and s=='4 / 6' and await viewer_open(pg), (got,s))
+        await close_viewer(pg)
+        await ev(pg,'()=>{__nav.length=0}')
+        await pg.click('#dm-c img',modifiers=['Control']); await pg.wait_for_timeout(300)
+        check(f'Q5 {path}: ctrl+click is left to x', not await viewer_open(pg))
+        await pg.click('#dm-loose img'); await pg.wait_for_timeout(500)
+        check(f'Q6 {path}: a photo that belongs to no post is left alone', not await viewer_open(pg))
+        await pg.locator('#dm-shadow img').click(); got=await shown(pg,1); info=await viewer_post(pg)
+        check(f'Q9 {path}: real chat markup (shadow root, absolute post link) opens the viewer', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
+        await close_viewer(pg)
+        # an overlay above a dm photo (x's reaction picker, menus): its click is its own, not a photo click
+        for card,where,kind in [('#dm-b img','page','picker'),('#dm-shadow img','shadow root','picker'),('#dm-b img','page','dialog')]:
+            await pg.evaluate("""([sel,inShadow,kind])=>{const img=sel.includes('shadow')?document.querySelector('#dm-shadow').shadowRoot.querySelector('img'):document.querySelector(sel);
+              const r=img.getBoundingClientRect(),p=document.createElement('div');window.__picked=0;
+              p.className='picker';p.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:9`;
+              if(kind=='dialog'){p.setAttribute('role','dialog');p.setAttribute('aria-modal','true')}
+              p.innerHTML='<span role="button">emoji</span>';p.addEventListener('click',()=>{window.__picked++});
+              (inShadow?img.getRootNode():document.body).appendChild(p)}""",[card,where=='shadow root',kind])
+            box=await pg.locator(card).bounding_box()
+            await pg.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2); await pg.wait_for_timeout(500)
+            picked=await ev(pg,'()=>window.__picked')
+            check(f'Q10 {path}: a click on an x {kind} above a dm photo ({where}) reaches the overlay, no viewer', picked==1 and not await viewer_open(pg), picked)
+            if await viewer_open(pg): await close_viewer(pg)
+            await ev(pg,"()=>{document.querySelectorAll('.picker').forEach(e=>e.remove());const s=document.querySelector('#dm-shadow').shadowRoot;s.querySelectorAll('.picker').forEach(e=>e.remove())}")
+        await pg.click('#dm-b img'); got=await shown(pg,1)
+        check(f'Q11 {path}: with the overlay gone the photo opens again', got==['222_1'], got)
+        await close_viewer(pg)
+        check(f'Q7 {path}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+    # photo in the card without data from react and the embed service: the photos on the card
+    b,ctx,pg,st=await setup(p,'?nosyn=1',path='/messages/123-456',**new)
+    box=await pg.locator('#dm-a img:nth-of-type(2)').bounding_box()
+    await pg.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2); got=await shown(pg,2); s=await status(pg)
+    check('Q8 dm card, no post data anywhere: shows the photos on the card, on the clicked one', got==['111_1','111_2'] and s=='2 / 2', (got,s))
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(PLACE_DM=False),path='/messages/123-456',**new)
+    await pg.click('#dm-b img'); await pg.wait_for_timeout(600); nav=await ev(pg,'__nav')
+    check('Q12 direct messages switch off: x gets the click, no viewer', not await viewer_open(pg) and nav==['/spacex/status/222'], nav)
+    await b.close()
 
 async def carousel(p):
     """setting VIEWER_CAROUSEL: one photo at a time, moved sideways with a transform (no layout, no scrolling)."""
