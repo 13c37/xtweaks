@@ -98,6 +98,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.17
+
+- volume: 1–4 % steps work on the old layout now (the script didn't find the video there), and 10 % moves two 5 % steps instead of one.
+
 ### 0.3.16
 
 - volume: the step per scroll is a setting now: 1, 2, 3, 4, 5 or 10 %. x's own slider only moves in 5 % steps, so for 1–4 % the script keeps the volume itself and puts it back on the next video.

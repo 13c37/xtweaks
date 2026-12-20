@@ -129,6 +129,31 @@ async def steps(p):
     check('S11 step 10 %: one notch is two steps of x\'s 5 % slider', keys == ['ArrowUp', 'ArrowUp'] and moved == 0, keys)
     await b.close()
 
+async def live(p):
+    # what x's real slider does (checked live 2026-12-20): it reads its value once per tick, so two arrow keys in one
+    # tick move it one step; and the video can sit 13 or more levels above the slider
+    for layout in ('new', 'old'):
+        b, pg, st = await step_setup(p, layout, '10')
+        await pg.evaluate("""() => {
+          const v = document.querySelector('#player video'); let value = 0.2;
+          document.getElementById('vol').addEventListener('keydown', (e) => {
+            const next = Math.round((value + (e.key === 'ArrowUp' ? 0.05 : -0.05)) * 100) / 100;
+            queueMicrotask(() => { value = next; v.volume = next; });
+          });
+        }""")
+        await wheel(pg, '#mute', -100)
+        check(f'L1 {layout}: step 10 % on a slider that reads its value once per tick: one notch is 30 %', await pg.evaluate(VOL) == 30, await pg.evaluate(VOL))
+        check(f'L2 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+        b, pg, st = await step_setup(p, layout, '1')
+        await pg.evaluate("""() => {
+          const vol = document.getElementById('vol');
+          for (let i = 0; i < 14; i++) { const d = document.createElement('div'); vol.before(d); d.append(vol); }
+        }""")
+        keys, moved = await wheel(pg, '#mute', -100)
+        check(f'L3 {layout}: step 1 % with the video 14 levels above the slider: one notch is 21 %', await pg.evaluate(VOL) == 21 and moved == 0, (await pg.evaluate(VOL), moved))
+        await b.close()
+
 async def main():
     async with async_playwright() as p:
         for layout in ('new', 'old'):
@@ -163,6 +188,7 @@ async def main():
         await b.close()
 
         await steps(p)
+        await live(p)
 
     passed = sum(ok for _, ok in R)
     print(f'{passed}/{len(R)} passed')
