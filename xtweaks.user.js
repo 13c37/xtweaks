@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.15
-// @description  x (twitter) tweaks in one script, one switch each · embed links for discord and telegram · download photos, videos and gifs · original-size photo viewer · mouse wheel on video volume · old and new x layout
+// @version      0.3.16
+// @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume · old and new layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xtweaks
@@ -7450,12 +7450,19 @@
   })());
 
   // ── volume: the mouse wheel over a video's volume control changes the volume ─
-  // like youtube's volume slider: one wheel notch = one step of x's own slider (5 %), up louder, down quieter.
-  // the step goes through x's slider (an arrow key on it), so x's slider, its mute button and the volume x keeps for the
-  // next video agree; setting video.volume directly would leave them behind. x-web's slider is an <input type=range> next
-  // to the mute button, mounted while the pointer is over that button; the old layout's is taken to be a [role=slider]
-  // there (not checked on the real page). the seek bar is a [role=slider] too, told apart by its time value ("00:21").
-  // the page doesn't scroll while the pointer is over the volume control; anywhere else the wheel scrolls as usual.
+  // like youtube's volume slider: one wheel notch = one step, up louder, down quieter; the step is a setting (1–10 %).
+  // x's own slider only knows 5 % steps (an <input type=range> with step 0.05; checked live 2026-12-20: a value set from
+  // outside or a widened step attribute is ignored, its arrow keys always move 5 %). so:
+  // - 5 and 10 %: the step goes through x's slider (arrow keys on it), so x's slider, its mute button and the volume x
+  //   keeps for the next video agree.
+  // - 1–4 %: the step sets the video's volume itself; the module keeps that volume, writes it to x's saved volume
+  //   (localStorage `x-video:volume`, read on the next load) and puts it back on every video x starts with its own value.
+  //   a change made on x's own controls (pointer or keys on them in the last 1.5 s) becomes the kept volume. going up on
+  //   a muted video unmutes it through x's mute button, so x's button doesn't stay on "unmute".
+  // x-web's slider is mounted next to the mute button while the pointer is over that button; the old layout's is taken to
+  // be a [role=slider] there (not checked on the real page). the seek bar is a [role=slider] too, told apart by its time
+  // value ("00:21"). the page doesn't scroll while the pointer is over the volume control; anywhere else the wheel scrolls
+  // as usual.
   defineModule((() => {
     const VOLUME = 'input[type="range"], [role="slider"]:not([aria-valuetext*=":"])';
     // a touchpad sends many small wheel events: one step per this many pixels, a mouse notch is one step
@@ -7465,12 +7472,16 @@
       id: 'volume',
       name: 'wheel on volume',
       hint: 'scroll over a video\'s volume button or slider to change the volume, like on youtube',
-      defaults: {},
-      fields: [],
+      defaults: { step: '5' },
+      fields: [
+        ['controls', [
+          ['step', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['3', '3%'], ['4', '4%'], ['5', '5%'], ['10', '10%']]],
+        ]],
+      ],
       start,
     };
 
-    function start() {
+    function start(settings) {
       // the volume control the pointer is over: x's volume slider together with the mute button next to it
       const sliderAt = (el) => {
         for (let box = el, i = 0; box && box !== document.body && i < 8; box = box.parentElement, i++) {
@@ -7485,6 +7496,58 @@
         return null;
       };
       let rest = 0;
+      // the volume kept for 1–4 % steps (0–1), null until the wheel set one
+      let kept = null;
+      // when the pointer or a key was last on x's own volume control, and when the module last set a volume itself
+      let touched = 0;
+      let ours = 0;
+      const videoOf = (slider) => {
+        for (let box = slider.parentElement, i = 0; box && box !== document.body && i < 12; box = box.parentElement, i++) {
+          const video = box.querySelector('video');
+          if (video) return video;
+        }
+        return null;
+      };
+      const apply = (video, volume) => {
+        ours = performance.now();
+        video.volume = volume;
+      };
+      const fine = (slider, up, steps, step) => {
+        const video = videoOf(slider);
+        if (!video) return;
+        if (video.muted) {
+          if (!up) return;
+          // x's mute button sits next to the slider; clicking it keeps x's own mute state in step
+          let area = slider.parentElement;
+          while (area && area !== document.body && !area.querySelector('button, [role="button"]')) area = area.parentElement;
+          const mute = area?.querySelector('button, [role="button"]');
+          if (mute) mute.click();
+          if (video.muted) video.muted = false;
+        }
+        const now = Math.round(video.volume * 100);
+        const volume = Math.min(100, Math.max(0, now + (up ? 1 : -1) * step * steps)) / 100;
+        if (volume === video.volume) return;
+        kept = volume;
+        apply(video, volume);
+        try { localStorage.setItem('x-video:volume', String(volume)); } catch { /* storage full or blocked */ }
+      };
+      for (const type of ['pointerdown', 'keydown']) {
+        document.addEventListener(type, (e) => {
+          const target = e.composedPath?.()[0] || e.target;
+          if (target instanceof Element && sliderAt(target)) touched = performance.now();
+        }, true);
+      }
+      // x sets its own (5 %) volume on each video it starts: the kept one goes back on; a change on x's controls is kept
+      const keep = (e) => {
+        const video = e.target;
+        if (kept === null || !(video instanceof HTMLVideoElement) || video.volume === kept) return;
+        const t = performance.now();
+        if (t - ours < 50) return;
+        if (e.type === 'volumechange' && t - touched < 1500) kept = video.volume;
+        else apply(video, kept);
+      };
+      document.addEventListener('play', keep, true);
+      document.addEventListener('volumechange', keep, true);
 
       document.addEventListener('wheel', (e) => {
         if (!e.deltaY || e.ctrlKey || e.shiftKey) return;
@@ -7506,9 +7569,13 @@
           if (Math.abs(rest) < NOTCH) return;
           rest = 0;
         }
+        const step = Number(settings.step) || 5;
+        if (step % 5) return fine(slider, px < 0, steps, step);
         const key = px < 0 ? 'ArrowUp' : 'ArrowDown';
-        for (let i = 0; i < steps; i++) slider.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+        for (let i = 0; i < steps * step / 5; i++) slider.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
       }, { passive: false, capture: true });
+      // the step is read on every wheel
+      return { refresh() {} };
     }
   })());
 

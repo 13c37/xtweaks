@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.15
-// @description  x (twitter) tweaks in one script, one switch each · embed links for discord and telegram · download photos, videos and gifs · original-size photo viewer · mouse wheel on video volume · old and new x layout
+// @version      0.3.16
+// @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume · old and new layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xtweaks

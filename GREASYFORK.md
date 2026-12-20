@@ -12,7 +12,7 @@
 - **embed links**: x's **copy link** copies a vxtwitter.com link instead (or fixupx.com, o.fixupx.com, your own domain), so the post shows up in discord, telegram and co with text, photos and video. also ctrl + c on a focused post and an optional copy button
 - **download button**: one button per post with media. photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or x's `.mp4`), media of quoted posts, your own file names with subfolders
 - **photo viewer**: click a photo to see all photos of the post in original size. **j** / **k** to step through, download one or all, zip, copy. drag photo carousels with the mouse
-- **wheel on volume**: scroll over a video's volume button or slider to change the volume, like on youtube
+- **wheel on volume**: scroll over a video's volume button or slider to change the volume, like on youtube, in 1–10 % steps
 - **one switch per tweak**: turn off what you don't need
 
 ### usage
