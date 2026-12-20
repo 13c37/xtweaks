@@ -62,6 +62,73 @@ async def wheel(pg, sel, dy, times=1):
     await pg.wait_for_timeout(250)
     return await pg.evaluate("[window.__keys, scrollY - window.__y]")
 
+async def step_setup(p, layout, step):
+    """the fixture with the volume step set to step; the video starts at 20 %, x's mute button toggles mute"""
+    b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
+    ctx = await b.new_context(viewport={'width': 1000, 'height': 700})
+    st = {'errs': []}
+    html = (BASE / 'fixture.html').read_text(encoding='utf-8')
+    async def x(r): await r.fulfill(body=html, content_type='text/html')
+    await ctx.route('https://x.com/**', x)
+    await ctx.add_init_script("localStorage.getItem('gm:volume') === null && localStorage.setItem('gm:volume', JSON.stringify({step: '%s'}))" % step)
+    await ctx.add_init_script(SHIMS)
+    await ctx.add_init_script(path=SCRIPT)
+    pg = await ctx.new_page()
+    pg.on('pageerror', lambda e: st['errs'].append(str(e)))
+    await pg.goto(f'https://x.com/home?layout={layout}')
+    await pg.evaluate("""() => {
+      const v = document.querySelector('#player video'); v.volume = 0.2;
+      document.getElementById('mute').addEventListener('click', () => { v.muted = !v.muted; });
+      document.getElementById('player').scrollIntoView({block: 'center'});
+    }""")
+    await pg.wait_for_timeout(200)
+    return b, pg, st
+
+VOL = "Math.round(document.querySelector('#player video').volume * 100)"
+
+async def steps(p):
+    # the step is a setting: 1-4 % set the video's volume, 5 and 10 % step x's own slider
+    for layout in ('new', 'old'):
+        b, pg, st = await step_setup(p, layout, '1')
+        keys, moved = await wheel(pg, '#mute', -100)
+        check(f'S1 {layout}: step 1 %: one notch up is 21 %, x\'s slider gets no keys, the page stays', await pg.evaluate(VOL) == 21 and keys == [] and moved == 0, (await pg.evaluate(VOL), keys, moved))
+        keys, moved = await wheel(pg, '#vol', 100, 3)
+        check(f'S2 {layout}: three notches down: 18 %', await pg.evaluate(VOL) == 18 and moved == 0, await pg.evaluate(VOL))
+        check(f'S3 {layout}: x\'s saved volume follows', await pg.evaluate("localStorage.getItem('x-video:volume')") == '0.18', await pg.evaluate("localStorage.getItem('x-video:volume')"))
+        await b.close()
+    b, pg, st = await step_setup(p, 'new', '3')
+    await wheel(pg, '#mute', -100, 2)
+    check('S4 step 3 %: two notches up from 20 % is 26 %', await pg.evaluate(VOL) == 26, await pg.evaluate(VOL))
+    # x starts the next video with its own volume: the kept one goes back on
+    got = await pg.evaluate("""async () => {
+      const v = document.createElement('video'); document.getElementById('feed').append(v);
+      v.volume = 0.25; v.dispatchEvent(new Event('play'));
+      await new Promise((r) => setTimeout(r, 50)); return Math.round(v.volume * 100);
+    }""")
+    check('S5 the next video x starts at its own 25 % gets the kept 26 %', got == 26, got)
+    # a change on x's own slider is kept
+    got = await pg.evaluate("""async () => {
+      const v = document.querySelector('#player video'), s = document.getElementById('vol');
+      s.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); v.volume = 0.5;
+      await new Promise((r) => setTimeout(r, 50)); return Math.round(v.volume * 100);
+    }""")
+    await wheel(pg, '#mute', -100)
+    check('S6 after a drag on x\'s slider to 50 %, one notch up is 53 %', got == 50 and await pg.evaluate(VOL) == 53, (got, await pg.evaluate(VOL)))
+    await pg.evaluate("document.querySelector('#player video').muted = true")
+    keys, moved = await wheel(pg, '#mute', 100)
+    check('S7 muted: down does nothing', await pg.evaluate("document.querySelector('#player video').muted") and await pg.evaluate(VOL) == 53, await pg.evaluate(VOL))
+    await wheel(pg, '#mute', -100)
+    check('S8 muted: up unmutes through x\'s mute button and steps up', not await pg.evaluate("document.querySelector('#player video').muted") and await pg.evaluate(VOL) == 56, await pg.evaluate(VOL))
+    await pg.evaluate("document.querySelector('#player video').volume = 0.99")
+    await wheel(pg, '#mute', -100)
+    check('S9 the volume stops at 100 %', await pg.evaluate(VOL) == 100, await pg.evaluate(VOL))
+    check('S10 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b, pg, st = await step_setup(p, 'new', '10')
+    keys, moved = await wheel(pg, '#mute', -100)
+    check('S11 step 10 %: one notch is two steps of x\'s 5 % slider', keys == ['ArrowUp', 'ArrowUp'] and moved == 0, keys)
+    await b.close()
+
 async def main():
     async with async_playwright() as p:
         for layout in ('new', 'old'):
@@ -94,6 +161,8 @@ async def main():
         keys, moved = await wheel(pg, '#mute', 100)
         check('V9 switched off: the wheel scrolls the page as without the script', keys == [] and moved > 0, (keys, moved))
         await b.close()
+
+        await steps(p)
 
     passed = sum(ok for _, ok in R)
     print(f'{passed}/{len(R)} passed')

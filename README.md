@@ -17,7 +17,7 @@ small tweaks for x (twitter) in one userscript, each with its own switch in one 
 | **embed links** | x's **copy link** copies `https://vxtwitter.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (vxtwitter.com, fixupx.com, o.fixupx.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
 | **download button** | one download button per post with media and in the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
 | **photo viewer** | click a photo to see all photos of the post in original size, one below the other: <kbd>j</kbd> / <kbd>k</kbd> to step through, download one or all, zip, copy as png. drag photo carousels with the mouse | [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
-| **wheel on volume** | scroll over a video's volume button or slider to turn it up or down in 5 % steps, like on youtube; anywhere else the wheel scrolls as usual | — |
+| **wheel on volume** | scroll over a video's volume button or slider to turn it up or down, like on youtube; anywhere else the wheel scrolls as usual | volume step per scroll: 1–5 or 10 % (5 %) |
 
 want only one tweak? the single scripts stay maintained.
 
@@ -97,6 +97,11 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.3.16
+
+- volume: the step per scroll is a setting now: 1, 2, 3, 4, 5 or 10 %. x's own slider only moves in 5 % steps, so for 1–4 % the script keeps the volume itself and puts it back on the next video.
+- shorter script description.
 
 ### 0.3.15
 

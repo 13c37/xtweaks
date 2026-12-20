@@ -18,6 +18,7 @@
 - **the viewer applies settings after a reload.** it reads its options once at start (like the single script, which reloaded the page itself after a change); the core asks for a reload when a module without `refresh` had its settings changed.
 - **the viewer keeps its own names.** its dom, css and the `#twOpenOriginalImage_touched` guard stay as in twOpenOriginalImage instead of `xt-viewer-…`: only one of the two ever runs, and renaming would touch hundreds of lines and every check, and make fixes harder to copy between them.
 - **xtweaks loads jszip and filesaver for everyone** (`@require`, cdnjs, pinned versions), and runs on `pbs.twimg.com/media/*` for the viewer's download button there; the other modules don't start on those pages.
+- **volume step is a setting** (0.3.16). 1, 2, 3, 4, 5 or 10 % per notch, like streamtweaks. x's slider is fixed at 5 % (`step=0.05`; checked live 2026-12-20, it ignores values and step attributes set from outside), so 5 and 10 % keep stepping x's slider and 1–4 % set `video.volume`, kept by the module, written to `x-video:volume` and put back when x starts the next video with its own value; a change on x's controls in the last 1.5 s becomes the kept volume.
 
 ## rejected
 
