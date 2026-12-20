@@ -50,3 +50,12 @@ whatever x puts on top (reaction picker, its media viewer, menus, popovers, dial
 - a click belongs to what is visibly on top at that point. act on an element only when nothing outside it is stacked above it; never pick an element from `elementsFromPoint` that an x layer covers.
 - capture-phase handlers that call `preventDefault` / `stopPropagation` check this first, and stay out while x's media viewer or a dialog is open over the element.
 - test it: a fixture with an x layer over the script's target, where the click must reach x's layer and the script must not react.
+
+## 10. one settings entry in x's nav for all scripts
+
+every script's settings open from one **scripts** entry in x's left nav, right above x's more, like 7tv and frankerfacez on twitch. the userscript manager's menu command stays as a fallback.
+
+- the entry is a copy of x's more button (`[data-testid="AppTabBar_More_Menu"]` on the old layout, the last `button[aria-haspopup="menu"]` of the nav with the home link on x-web) with a gear icon and the label "Scripts", marked `data-13c37-settings`. a copy looks and collapses like x's own entries without own css.
+- whichever script runs first adds it, and puts it back when x re-renders its nav; the others see the attribute and add none.
+- a click creates an empty `[data-13c37-menu]` and fires `13c37:settings-menu` on `document`. every script that runs appends one `button[role=menuitem]` with its name that opens its own panel. one row: that panel opens at once; more: the rows show sorted in a menu above the entry; esc, a click elsewhere or the entry again close it.
+- reference code: xtweaks `src/core.js` (`navSettings`); checks: xtweaks `tests/nav`.

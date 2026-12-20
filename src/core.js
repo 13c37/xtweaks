@@ -206,7 +206,116 @@ function openSettings() {
   panel.focus();
 }
 
+// ── settings entry in x's nav ────────────────────────────────────────────
+// one "Scripts" entry above x's own "More" for all of the author's x scripts (docs/x-ui-rules.md, rule 10): a copy of
+// x's More button, so it looks and collapses like x's own entries. a click asks every script for its row
+// (NAV_EVENT); each one that runs adds a button to the menu that opens its panel. one script: its panel opens at once.
+// the attribute names and the event are a contract between all of them; whichever script comes first adds the entry.
+const NAV_EVENT = '13c37:settings-menu';
+const NAV_ENTRY = 'data-13c37-settings';
+const NAV_MENU = 'data-13c37-menu';
+const GEAR = 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm-1.5 3.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0zM13.33 3h-2.66l-.5 2.4a7 7 0 0 0-1.6.93l-2.33-.78-1.33 2.3 1.83 1.63a7.1 7.1 0 0 0 0 1.84l-1.83 1.63 1.33 2.3 2.33-.78c.48.38 1.02.7 1.6.93l.5 2.4h2.66l.5-2.4a7 7 0 0 0 1.6-.93l2.33.78 1.33-2.3-1.83-1.63a7.1 7.1 0 0 0 0-1.84l1.83-1.63-1.33-2.3-2.33.78a7 7 0 0 0-1.6-.93zm-1.54 2h.42l.42 2.03.53.18c.62.21 1.18.54 1.66.96l.42.37 1.97-.66.21.36-1.55 1.38.11.55a5 5 0 0 1 0 1.92l-.11.55 1.55 1.38-.21.36-1.97-.66-.42.37c-.48.42-1.04.75-1.66.96l-.53.18-.42 2.03h-.42l-.42-2.03-.53-.18a5 5 0 0 1-1.66-.96l-.42-.37-1.97.66-.21-.36 1.55-1.38-.11-.55a5 5 0 0 1 0-1.92l.11-.55-1.55-1.38.21-.36 1.97.66.42-.37c.48-.42 1.04-.75 1.66-.96l.53-.18z';
+
+// x's More button: the old layout's by test id, x-web's as the menu button of the nav that holds the home link
+function moreButton() {
+  const old = document.querySelector('[data-testid="AppTabBar_More_Menu"]');
+  if (old) return old;
+  const nav = document.querySelector('nav a[href="/home"]')?.closest('nav');
+  return nav ? [...nav.querySelectorAll(':scope > button[aria-haspopup="menu"]')].pop() || null : null;
+}
+
+function navEntry() {
+  if (document.querySelector(`[${NAV_ENTRY}]`)) return;
+  const more = moreButton();
+  if (!more) return;
+  const entry = more.cloneNode(true);
+  for (const name of ['id', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'data-testid', 'data-slot', 'data-state', 'data-popup-open'])
+    entry.removeAttribute(name);
+  for (const el of entry.querySelectorAll('[id], [data-testid]')) (el.removeAttribute('id'), el.removeAttribute('data-testid'));
+  entry.setAttribute(NAV_ENTRY, '');
+  entry.setAttribute('aria-label', 'Scripts');
+  entry.title = 'settings of the 13c37 scripts';
+  // the icon: x's own svg element with a gear inside, so its size and colour stay x's
+  const svg = entry.querySelector('svg');
+  if (svg) {
+    svg.removeAttribute('data-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.innerHTML = `<path d="${GEAR}"></path>`;
+  }
+  // the label: the last element with text and no children ("More", in any language)
+  const label = [...entry.querySelectorAll('*')].filter((el) => !el.children.length && el.textContent.trim()).pop();
+  if (label) (label.textContent = 'Scripts', label.removeAttribute('data-label'));
+  entry.addEventListener('click', toggleMenu);
+  more.before(entry);
+}
+
+function toggleMenu(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const open = document.querySelector(`[${NAV_MENU}]`);
+  if (open) return open.remove();
+  const entry = e.currentTarget;
+  const menu = h('div', { className: `xt-menu${isDark() ? ' xt-dark' : ''}`, role: 'menu' });
+  menu.setAttribute(NAV_MENU, '');
+  document.body.append(menu);
+  // every script of the set adds its row now
+  document.dispatchEvent(new CustomEvent(NAV_EVENT));
+  const rows = [...menu.children];
+  if (rows.length < 2) {
+    menu.remove();
+    return rows[0]?.click();
+  }
+  rows.sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach((row) => menu.append(row));
+  const box = entry.getBoundingClientRect();
+  menu.style.left = `${Math.round(box.left)}px`;
+  menu.style.bottom = `${Math.round(innerHeight - box.top + 4)}px`;
+  const close = (ev) => {
+    if (ev.type === 'keydown' ? ev.key !== 'Escape' : ev.type === 'pointerdown' && (menu.contains(ev.target) || entry.contains(ev.target))) return;
+    menu.remove();
+  };
+  const off = new MutationObserver(() => {
+    if (menu.isConnected) return;
+    off.disconnect();
+    document.removeEventListener('pointerdown', close, true);
+    document.removeEventListener('keydown', close, true);
+    window.removeEventListener('resize', close);
+  });
+  off.observe(document.body, { childList: true });
+  document.addEventListener('pointerdown', close, true);
+  document.addEventListener('keydown', close, true);
+  window.addEventListener('resize', close);
+  menu.querySelector('button')?.focus();
+}
+
+function navSettings() {
+  // this script's row in the menu
+  document.addEventListener(NAV_EVENT, () => {
+    const menu = document.querySelector(`[${NAV_MENU}]`);
+    menu?.append(h('button', { type: 'button', role: 'menuitem', textContent: 'xtweaks', onclick: () => (menu.remove(), openSettings()) }));
+  });
+  // x renders its nav late and again on some pages: add the entry whenever it's missing
+  let queued = false;
+  const check = () => {
+    queued = false;
+    navEntry();
+  };
+  // the script starts before the page has a body
+  const watch = () => {
+    new MutationObserver(() => queued || ((queued = true), requestAnimationFrame(check))).observe(document.body, { childList: true, subtree: true });
+    check();
+  };
+  if (document.body) watch();
+  else document.addEventListener('DOMContentLoaded', watch, { once: true });
+}
+
 const CORE_CSS = `
+  .xt-menu { position: fixed; z-index: 2147483646; min-width: 180px; padding: 4px 0; border-radius: 16px; background: #fff; color: #0f1419;
+    box-shadow: rgba(101, 119, 134, .2) 0 0 15px, rgba(101, 119, 134, .15) 0 0 3px 1px;
+    font: 700 15px/20px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
+  .xt-menu.xt-dark { background: #000; color: #e7e9ea; box-shadow: rgba(255, 255, 255, .2) 0 0 15px, rgba(255, 255, 255, .15) 0 0 3px 1px; }
+  .xt-menu button { display: block; width: 100%; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .xt-menu button:hover, .xt-menu button:focus-visible { outline: 0; background: rgba(15, 20, 25, .1); }
+  .xt-menu.xt-dark button:hover, .xt-menu.xt-dark button:focus-visible { background: rgba(231, 233, 234, .1); }
   .xt-toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 2147483647; pointer-events: none;
     padding: 12px 16px; border-radius: 4px; background: var(--x-fg-brand, rgb(29, 155, 240)); color: #fff;
     font: 15px/20px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);

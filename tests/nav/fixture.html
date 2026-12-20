@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Home / X</title>
+<!-- x's left nav for the settings entry. ?layout=new: x-web (dec 2026: <nav aria-label="Primary">, the home link,
+     the base-ui "More menu items" button with its icon and label spans). ?layout=old: the old layout
+     (header nav[role=navigation], data-testid AppTabBar_*). x's More counts its clicks in window.__more. -->
+<style>
+body { margin: 0; background: #fff; font: 15px sans-serif; }
+nav { display: flex; flex-direction: column; width: 260px; }
+nav > a, nav > button { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 12px; border: 0; background: none; color: #0f1419; text-decoration: none; font: inherit; }
+svg { width: 26px; height: 26px; }
+</style></head>
+<body><div id="react-root"></div>
+<script>
+const old = new URLSearchParams(location.search).get('layout') === 'old';
+window.__more = 0;
+const icon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-icon="icon-more-dots-hor-circle"><path d="M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0z"/></svg>`;
+window.renderNav = () => {
+  document.getElementById('react-root').innerHTML = old
+    ? `<header role="banner"><nav role="navigation" aria-label="Primary">
+        <a href="/home" data-testid="AppTabBar_Home_Link" aria-label="Home"><div><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></div><div dir="ltr"><span>Home</span></div></a>
+        <a href="/i/bookmarks" data-testid="AppTabBar_Bookmarks_Link" aria-label="Bookmarks"><div><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></div><div dir="ltr"><span>Bookmarks</span></div></a>
+        <button type="button" data-testid="AppTabBar_More_Menu" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" role="button"><div>${icon}</div><div dir="ltr"><span>More</span></div></button>
+      </nav></header>`
+    : `<nav aria-label="Primary">
+        <a href="/home" aria-label="Home" id="base-ui-_r_1_"><span><span aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></span></span><span aria-hidden="true"><span data-label="Home">Home</span></span></span></a>
+        <a href="/i/history" aria-label="History" id="base-ui-_r_2_"><span><span aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></span></span><span aria-hidden="true"><span data-label="History">History</span></span></span></a>
+        <button type="button" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" id="base-ui-_r_v_" data-slot="xds-menu-trigger"><span><span aria-hidden="true"><span>${icon}</span></span><span aria-hidden="true"><span data-label="More">More</span></span></span></button>
+      </nav>`;
+  // x's More reacts through its own listener, which a copy doesn't carry
+  document.querySelector('nav button').addEventListener('click', () => window.__more++);
+};
+// x renders the nav after the app starts
+setTimeout(renderNav, 100);
+</script></body></html>
