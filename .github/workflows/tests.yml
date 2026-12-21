@@ -30,6 +30,7 @@ jobs:
       - run: python tests/save/suite.py
       - run: python tests/viewer/suite.py
       - run: python tests/volume/suite.py
+      - run: python tests/nav/suite.py
 
   actionlint:
     runs-on: ubuntu-latest

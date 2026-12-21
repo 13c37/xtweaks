@@ -3,9 +3,9 @@
 ## now
 
 - core: module registry, per-module storage, one settings panel with a switch per module (autosave, per `docs/settings-panel.md`), theme, toast, `13c37:settings-open`, second-copy guard.
-- modules: **embed** (port of xembed 1.0.9), **save** (port of xsave 1.8.4) and **viewer** (port of twOpenOriginalImage 0.1.63, settings in the shared panel), each with its checks in `tests/<module>/`; **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider).
+- modules: **embed** (port of xembed 1.0.10), **save** (port of xsave 1.8.5) and **viewer** (port of twOpenOriginalImage 0.1.64, settings in the shared panel), each with its checks in `tests/<module>/`; **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider).
 - ci: build check, `node --check`, one playwright suite per module, actionlint. `release.yml` releases every new `@version` (0.1.0 first).
-- released as 0.3.16, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
+- released as 0.3.18, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
 - last recorded real-browser check by the maintainer: 0.3.x works (reported 2026-12-13); before that 0.1.1 on helium + violentmonkey, both layouts.
 
 ## next
