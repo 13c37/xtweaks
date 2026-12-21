@@ -44,7 +44,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - the other way round too: a fix made here that applies to a single script goes there in the same round, with its own version bump; a panel fix in core goes to all three.
 - the viewer is copied as is, in the single script's style (see above); embed and save keep the single script's logic inside the module shape, so port the change, not the whole file.
 - each module's top comment ends with `in sync with <script> <version>`: set it to the single script's `@version` in the port pr. single-script releases without anything to port (only its own header, menu or settings window) still move the marker, in a `docs:` pr without a version bump.
-- the daily cloud check (design in twOpenOriginalImage's [docs/low-maintenance.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/low-maintenance.md)) reports a single script whose `@version` is ahead of the marker, and a single-script code change with no counterpart here after a day.
+- the weekly cloud check (design in twOpenOriginalImage's [docs/low-maintenance.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/low-maintenance.md)) reports a single script whose `@version` is ahead of the marker, and a single-script code change with no counterpart here after a day.
 
 ### tests
 
@@ -72,7 +72,7 @@ published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). 
 
 ### x's two layouts
 
-x serves the old react native client (`#react-root`, `data-testid`) or the new one (x-web: `<html data-app-version>`, no `data-testid`). both must keep working. notes and selectors: twOpenOriginalImage's [docs/x-new-ui-notes.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/x-new-ui-notes.md).
+x serves the old react native client (`#react-root`, `data-testid`) or the new one (x-web: entry script `abs.twimg.com/x-web/x-web/entry-client*.js`, no `data-testid`). both must keep working. notes and selectors: twOpenOriginalImage's [docs/x-new-ui-notes.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/x-new-ui-notes.md).
 
 ### testing setup
 
