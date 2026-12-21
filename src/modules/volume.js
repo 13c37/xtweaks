@@ -8,8 +8,8 @@
 //   (localStorage `x-video:volume`, read on the next load) and puts it back on every video x starts with its own value.
 //   a change made on x's own controls (pointer or keys on them in the last 1.5 s) becomes the kept volume. going up on
 //   a muted video unmutes it through x's mute button, so x's button doesn't stay on "unmute".
-// x-web's slider is mounted next to the mute button while the pointer is over that button; the old layout's is taken to
-// be a [role=slider] there (not checked on the real page). the seek bar is a [role=slider] too, told apart by its time
+// x-web's slider is mounted next to the mute button while the pointer is over that button; the old layout has the same
+// <input type=range> (checked live 2026-12-20); a [role=slider] there counts too. the seek bar is a [role=slider] too, told apart by its time
 // value ("00:21"). the page doesn't scroll while the pointer is over the volume control; anywhere else the wheel scrolls
 // as usual.
 defineModule((() => {
@@ -51,7 +51,9 @@ defineModule((() => {
     let touched = 0;
     let ours = 0;
     const videoOf = (slider) => {
-      for (let box = slider.parentElement, i = 0; box && box !== document.body && i < 12; box = box.parentElement, i++) {
+      // the video sits 13 levels above the slider on the old layout (checked live 2026-12-20): walk up to the first box
+      // that holds one
+      for (let box = slider.parentElement; box && box !== document.body; box = box.parentElement) {
         const video = box.querySelector('video');
         if (video) return video;
       }
@@ -121,7 +123,14 @@ defineModule((() => {
       const step = Number(settings.step) || 5;
       if (step % 5) return fine(slider, px < 0, steps, step);
       const key = px < 0 ? 'ArrowUp' : 'ArrowDown';
-      for (let i = 0; i < steps * step / 5; i++) slider.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+      // x's slider reads its value once per tick: two keys in one tick move it once (checked live 2026-12-20), so each
+      // key after the first waits a microtask
+      (async () => {
+        for (let i = 0; i < steps * step / 5; i++) {
+          if (i) await Promise.resolve();
+          slider.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+        }
+      })();
     }, { passive: false, capture: true });
     // the step is read on every wheel
     return { refresh() {} };
