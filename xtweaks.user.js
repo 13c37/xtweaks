@@ -318,7 +318,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.8
+  // in sync with xembed 1.0.9
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -659,7 +659,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.3
+  // in sync with xsave 1.8.4
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1395,7 +1395,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.62
+  // in sync with twOpenOriginalImage 0.1.63
   //
   // The MIT License (MIT)
   // 
