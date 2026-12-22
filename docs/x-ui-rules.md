@@ -17,7 +17,7 @@ every script resolves "which post is this" in the same order:
 
 ## 3. one order for added buttons
 
-buttons added to a post's action row go right after share, in this order: download (xsave), copy embed link (xembed), open image (twOpenOriginalImage). each copies share's size, hit area and colour from the live page, so the row looks like x's own, whichever scripts are installed.
+buttons added to a post's action row go right after share, in this order: download (xsave), copy embed link (xembed), open image (twOpenOriginalImage). download stays next to share: the two look and belong together. each copies share's size, hit area and colour from the live page, so the row looks like x's own, whichever scripts are installed.
 
 ## 4. feedback right away, "failed" only when it failed
 

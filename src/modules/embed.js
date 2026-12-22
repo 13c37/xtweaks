@@ -1,6 +1,6 @@
 // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
 // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-// in sync with xembed 1.0.12
+// in sync with xembed 1.0.14
 defineModule((() => {
   const DOMAINS = [
     ['vxtwitter.com', 'vxtwitter.com'],
