@@ -18,7 +18,7 @@ four tweaks for x (twitter) in one userscript. each has its own switch. works on
 | <kbd>b</kbd> | background |
 | <kbd>esc</kbd> | close |
 
-every tweak has a switch and its own settings: **scripts** in x's left nav, right above more.
+every tweak has a switch and its own settings: **scripts** in x's more menu, right above settings and privacy.
 
 want only one tweak? the single scripts stay maintained.
 
@@ -45,7 +45,7 @@ updates arrive automatically through your userscript manager. if you use a singl
 
 ## usage
 
-settings: **scripts** in x's left nav, right above more (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading x. the panel follows x's light / dark theme, and opening it closes the settings panels of the single scripts (and vice versa). changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it.
+settings: **scripts** in x's more menu, right above settings and privacy (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading x. the panel follows x's light / dark theme, and opening it closes the settings panels of the single scripts (and vice versa). changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it.
 
 ### embed links
 
@@ -111,6 +111,11 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.3.20
+
+- settings open from **scripts** in x's more menu now, right above settings and privacy, instead of x's left nav. new icons, and the list of several scripts looks like x's own menus.
+- until every 13c37 script is updated, older ones show in that list without an icon.
 
 ### 0.3.19
 

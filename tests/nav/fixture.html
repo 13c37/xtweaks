@@ -1,34 +1,81 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Home / X</title>
-<!-- x's left nav for the settings entry. ?layout=new: x-web (dec 2026: <nav aria-label="Primary">, the home link,
-     the base-ui "More menu items" button with its icon and label spans). ?layout=old: the old layout
-     (header nav[role=navigation], data-testid AppTabBar_*). x's More counts its clicks in window.__more. -->
+<!-- x's left nav and its More menu for the settings entry. ?layout=new: x-web as seen on x.com in dec 2026
+     (base-ui menu in a portal outside the nav, one div per row, rows for other accounts and sizes hidden but in the dom).
+     ?layout=old: the old layout (AppTabBar_More_Menu, menu in #layers, rows side by side without a div of their own);
+     its menu is built from control panel for twitter's selectors, not checked live. links x follows end up in window.__nav. -->
 <style>
 body { margin: 0; background: #fff; font: 15px sans-serif; }
-nav { display: flex; flex-direction: column; width: 260px; }
+nav { display: flex; flex-direction: column; width: 260px; margin-top: 400px; }
 nav > a, nav > button { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 12px; border: 0; background: none; color: #0f1419; text-decoration: none; font: inherit; }
-svg { width: 26px; height: 26px; }
-</style></head>
-<body><div id="react-root"></div>
+nav svg { width: 26px; height: 26px; }
+[data-x-menu] { position: fixed; left: 8px; bottom: 260px; width: 208px; background: #fff; }
+[data-x-menu] a { display: flex; gap: 12px; padding: 10px 12px; }
+[data-x-menu] svg { width: 20px; height: 20px; }
+.lg\:hidden { display: none !important; }
+</style>
+</head>
+<body><div id="react-root"></div><div id="layers"></div>
 <script>
-const old = new URLSearchParams(location.search).get('layout') === 'old';
-window.__more = 0;
-const icon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-icon="icon-more-dots-hor-circle"><path d="M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0z"/></svg>`;
+const params = new URLSearchParams(location.search);
+const old = params.get('layout') === 'old';
+window.__nav = window.__nav || [];
+const icon = (name) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-icon="${name}"><path d="M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0z"/></svg>`;
 window.renderNav = () => {
   document.getElementById('react-root').innerHTML = old
     ? `<header role="banner"><nav role="navigation" aria-label="Primary">
-        <a href="/home" data-testid="AppTabBar_Home_Link" aria-label="Home"><div><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></div><div dir="ltr"><span>Home</span></div></a>
-        <a href="/i/bookmarks" data-testid="AppTabBar_Bookmarks_Link" aria-label="Bookmarks"><div><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></div><div dir="ltr"><span>Bookmarks</span></div></a>
-        <button type="button" data-testid="AppTabBar_More_Menu" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" role="button"><div>${icon}</div><div dir="ltr"><span>More</span></div></button>
+        <a href="/home" data-testid="AppTabBar_Home_Link" aria-label="Home"><div>${icon('')}</div><div dir="ltr"><span>Home</span></div></a>
+        <button type="button" data-testid="AppTabBar_More_Menu" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" role="button"><div>${icon('')}</div><div dir="ltr"><span>More</span></div></button>
       </nav></header>`
     : `<nav aria-label="Primary">
-        <a href="/home" aria-label="Home" id="base-ui-_r_1_"><span><span aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></span></span><span aria-hidden="true"><span data-label="Home">Home</span></span></span></a>
-        <a href="/i/history" aria-label="History" id="base-ui-_r_2_"><span><span aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></span></span><span aria-hidden="true"><span data-label="History">History</span></span></span></a>
-        <button type="button" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" id="base-ui-_r_v_" data-slot="xds-menu-trigger"><span><span aria-hidden="true"><span>${icon}</span></span><span aria-hidden="true"><span data-label="More">More</span></span></span></button>
+        <a href="/home" aria-label="Home" id="base-ui-_r_1_"><span><span aria-hidden="true"><span>${icon('icon-home')}</span></span><span aria-hidden="true"><span data-label="Home">Home</span></span></span></a>
+        <button type="button" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" id="base-ui-_r_v_" data-slot="xds-menu-trigger"><span><span aria-hidden="true"><span>${icon('icon-more-dots-hor-circle')}</span></span><span aria-hidden="true"><span data-label="More">More</span></span></span></button>
       </nav>`;
-  // x's More reacts through its own listener, which a copy doesn't carry
-  document.querySelector('nav button').addEventListener('click', () => window.__more++);
+  document.querySelector('nav button').addEventListener('click', () => (menu() ? closeMore() : openMore()));
 };
+// [path, icon, label, hidden]; the last ones only show on small screens or for some accounts
+const ROWS = [['/someone/lists', 'icon-lists', 'Lists'], ['/i/jf/creators/studio', 'icon-rocket', 'Creator Studio', 1], ['/i/spaces/start', 'icon-spaces', 'Create your Space'],
+  ['/', 'icon-promoted-square', 'Ads', 1], ['/settings', 'icon-settings', 'Settings and privacy'], ['/imprint.html', 'icon-document', 'Imprint', 1]];
+const menu = () => document.querySelector('[data-x-menu]');
+window.renderRows = () => {
+  menu().querySelector('[data-x-rows]').innerHTML = ROWS.map(([path, name, label, hidden], i) => old
+    ? (hidden ? '' : `<a href="${path}" role="menuitem" tabindex="0" data-testid="row${i}"><div>${icon('')}</div><div dir="ltr"><span>${label}</span></div></a>`)
+    : `<div><a role="menuitem" id="base-ui-_r_1${i}_" tabindex="-1" data-slot="xds-menu-item" href="${path}"${hidden ? ' class="lg:hidden"' : ''}><span>${icon(name)}</span><div>${label}</div></a></div>`).join('');
+};
+window.openMore = () => {
+  const portal = document.createElement('div');
+  portal.innerHTML = old
+    ? '<div role="menu" tabindex="-1" data-x-menu><div><div data-testid="Dropdown" data-x-rows></div></div></div>'
+    : '<div role="presentation" style="position:absolute"><div role="menu" tabindex="-1" aria-labelledby="base-ui-_r_v_" data-slot="xds-menu-content" data-x-menu><div data-x-rows></div></div></div>';
+  (old ? document.getElementById('layers') : document.body).append(portal);
+  renderRows();
+  menu().focus();
+  // x's own arrow keys: they only know x's rows
+  portal.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    const rows = [...portal.querySelectorAll('[role="menuitem"]:not([data-13c37-settings])')].filter((r) => r.offsetHeight);
+    const at = rows.indexOf(document.activeElement);
+    rows[at < 0 ? 0 : (at + step + rows.length) % rows.length].focus();
+  });
+};
+// x fades the menu out, removes it and hands the focus back to More
+window.closeMore = () => {
+  const portal = old ? document.getElementById('layers').firstElementChild : menu().closest('body > *');
+  setTimeout(() => (portal.remove(), document.querySelector('nav button').focus()), 150);
+};
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu()) closeMore(); });
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href]');
+  if (link) (e.preventDefault(), window.__nav.push(link.getAttribute('href')));
+});
 // x renders the nav after the app starts
-setTimeout(renderNav, 100);
-</script></body></html>
+setTimeout(() => {
+  renderNav();
+  // ?older=1: a script from before the move to the More menu puts its entry into the nav
+  if (!params.get('older')) return;
+  const e = document.createElement('button'); e.setAttribute('data-13c37-settings', ''); e.textContent = 'Scripts';
+  document.querySelector('nav button').before(e);
+}, 100);
+</script>
+</body></html>
