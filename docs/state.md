@@ -3,10 +3,10 @@
 ## now
 
 - core: module registry, per-module storage, one settings panel with a switch per module (autosave, per `docs/settings-panel.md`), theme, toast, `13c37:settings-open`, second-copy guard.
-- modules: **embed** (port of xembed 1.0.11), **save** (port of xsave 1.8.6) and **viewer** (port of twOpenOriginalImage 0.1.65, settings in the shared panel), each with its checks in `tests/<module>/`; **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider); **filter** (native: hides ads, suggestions, reposts, verified replies, labelled posts and words).
+- modules: **embed** (port of xembed 1.0.15), **save** (port of xsave 1.8.9) and **viewer** (port of twOpenOriginalImage 0.1.66, settings in the shared panel), each with its checks in `tests/<module>/`; **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider); **filter** (native: hides ads, suggestions, reposts, verified replies, labelled posts and words).
 - ci: build check, `node --check`, one playwright suite per module (in parallel), actionlint. `canary.yml` checks the real x.com weekly. `release.yml` releases every new `@version` (0.1.0 first).
-- released as 0.4.0, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
-- last recorded real-browser check by the maintainer: 0.3.x works (reported 2026-12-13); before that 0.1.1 on helium + violentmonkey, both layouts.
+- released as 0.4.1, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
+- last recorded real-browser check by the maintainer: the 0.4.0 build works (reported 2026-12-22, without saying which layout or filters); before that 0.3.x (reported 2026-12-13); before that 0.1.1 on helium + violentmonkey, both layouts.
 - filter: checked live on the new layout (2026-12-22): reposts, words, ai labels, verified replies, the who-to-follow row. not seen live, only covered by fixtures: ads, discover more, premium offers, the side column cards, hiding a paid partnership post, and the whole old layout.
 
 ## next

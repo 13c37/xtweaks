@@ -132,6 +132,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.4.1
+
+- fix: on the new layout, posts without any reply, repost or like had no copy embed button.
+
 ### 0.4.0
 
 - new: **filter** hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick. every filter is off until you switch it on in the settings.

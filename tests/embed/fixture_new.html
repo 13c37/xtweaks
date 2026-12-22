@@ -6,9 +6,9 @@
 body{margin:0;font:15px Arial,sans-serif;background:var(--x-bg-primary);color:var(--x-fg-primary)}
 article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid #333}
 article article{width:auto}
-[role=group]{display:flex;gap:20px;align-items:center}
-[role=group] button:not(.xt-embed-btn){all:unset;display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center}
-[role=group] button:not(.xt-embed-btn) svg{width:22px;height:22px;color:rgb(113, 118, 123);fill:currentColor}
+.bar{display:flex;gap:20px;align-items:center}
+.bar button:not(.xt-embed-btn){all:unset;display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center}
+.bar button:not(.xt-embed-btn) svg{width:22px;height:22px;color:rgb(113, 118, 123);fill:currentColor}
 [role=dialog]{position:fixed;inset:0;background:#000c;display:flex;align-items:flex-end;justify-content:center}
 [role=menu]{position:fixed;top:40px;right:40px;background:#000;border:1px solid #333}
 [role=menuitem]{display:flex;gap:8px;padding:12px;cursor:pointer}
@@ -21,6 +21,9 @@ article article{width:auto}
 // with aria-labelledby, and "copy link" is the item with the icon-link icon. the photo viewer (/user/status/id/photo/n)
 // is a dialog whose action bar sits outside any article; /mediaviewer is the same dialog on another address.
 // ?xsave=xt-save-btn: a download button with that class already sits right after share. ?bare=1: a post wrapper without an inner article.
+// a post's bar is a role=group only once it has a reply, repost or like, before that a plain div (seen live, 22 dec 2026):
+// post 1001. the viewer's bar always has the role, but each of its buttons sits in a wrapper of its own.
+// ?outer=1: something around the posts is a role=group too.
 // on a profile (/user) the header has its own share, with no post behind it.
 const Q = new URLSearchParams(location.search);
 window.__xtoast = 0;
@@ -28,14 +31,13 @@ window.__xtoast = 0;
 const LANG = Q.get('lang') === 'fi' ? 'Kopioi linkki' : '';
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"${name ? ` data-icon="${name}" role="img"` : ''}><path d="M3 3h18v18H3z"></path></svg>`;
 const POSTS = [
-  { user: 'nasa', id: '1001' },
+  { user: 'nasa', id: '1001', noCounts: true },
   { user: 'alice', id: '1002', quote: { user: 'bob', id: '1003' } },
   { user: 'carol', id: '1004', nested: true },
 ];
 let seq = 0;
-const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
-  <div data-engagement-action="reply"><button>${icon()}</button></div><div data-engagement-action="retweet"><button>${icon()}</button></div>
-  <div data-engagement-action="like"><button>${icon()}</button></div><a href="#">views</a>
+const actions = (role = 'role="group" aria-label="1 reply, 2 reposts, 3 likes"', wrap = (html) => html) => `<div class="bar" ${role}>
+  ${['reply', 'retweet', 'like'].map((a) => wrap(`<div data-engagement-action="${a}"><button>${icon()}</button></div>`)).join('')}<a href="#">views</a>
   <div><span data-engagement-action="bookmark"><button>${icon()}</button></span><button data-engagement-action="share" aria-label="Share"
     aria-haspopup="menu" data-slot="xds-menu-trigger" id="base-ui-${++seq}">${icon()}</button></div></div>`;
 const head = (p) => `<div><span>@${p.user}</span> · <a href="/${p.user}/status/${p.id}"><time>dec 1</time></a></div>`;
@@ -43,19 +45,20 @@ const quote = (q) => q ? `<div role="link" tabindex="0" data-href="/${q.user}/st
   <a aria-hidden="true" href="/${q.user}/status/${q.id}"></a><article id="t${q.id}">${head(q)}<p>quoted ${q.id}</p></article></div>` : '';
 const post = (p) => {
   const html = `<div role="link" tabindex="0" data-href="/${p.user}/status/${p.id}"><a aria-hidden="true" href="/${p.user}/status/${p.id}"></a>
-    <article id="t${p.id}">${head(p)}<p>post ${p.id}</p>${quote(p.quote)}${actions()}</article></div>`;
+    <article id="t${p.id}">${head(p)}<p>post ${p.id}</p>${quote(p.quote)}${actions(p.noCounts ? '' : undefined)}</article></div>`;
   return p.nested ? `<article class="outer">${html}</article>` : html;
 };
 const bare = Q.get('bare') ? `<div role="link" tabindex="0" data-href="/dave/status/1005" id="bare"><p>post 1005</p>${actions()}</div>` : '';
 const profile = /^\/\w+$/.test(location.pathname) && location.pathname !== '/home'
   ? `<div id="profile"><button data-engagement-action="share" aria-label="Share profile" aria-haspopup="menu" id="base-ui-${++seq}">${icon()}</button></div>` : '';
+if (Q.get('outer')) document.getElementById('timeline').setAttribute('role', 'group');
 document.getElementById('timeline').innerHTML = profile + POSTS.map(post).join('') + bare + '<textarea id="compose"></textarea>';
-if (Q.get('xsave')) for (const share of document.querySelectorAll('[role=group] [data-engagement-action="share"]'))
+if (Q.get('xsave')) for (const share of document.querySelectorAll('.bar [data-engagement-action="share"]'))
   share.parentElement.insertAdjacentHTML('afterend', `<button class="${Q.get('xsave')}">${icon()}</button>`);
 // ?likes=1: x's likes list, a dialog without a post's action row, open over the page
 if (Q.get('likes')) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" aria-label="Liked by" id="likes"><button id="follow">Follow</button></div>`);
 const viewer = location.pathname.match(/^\/(\w+)\/status\/(\d+)\/(?:photo\/\d+|video\/\d+|mediaviewer)/);
-if (viewer) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" data-slot="xds-modal-surface" aria-label="Media Viewer">${actions()}</div>`);
+if (viewer) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" data-slot="xds-modal-surface" aria-label="Media Viewer">${actions('role="group"', (html) => `<div>${html}</div>`)}</div>`);
 
 // what x's own "copy link" does: the x.com link with a tracking parameter, plus x's own toast
 const postPath = (share) => {

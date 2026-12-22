@@ -38,6 +38,7 @@ one look and one behaviour for the settings window of every script (xtweaks, xem
 - header 53px; header and footer are solid with a 1px divider. no see-through panel, no translucent bars: text under text is hard to read.
 - name 17px bold, version 13px muted. footer 13px, muted links underlined on hover; the donate link is the only coloured one.
 - rows at least 44px high, label left (key word first, says what "on" means), control right, 16px gap. targets are 24px or more (wcag 2.2).
+- a row that leads to a page is a link row: label and hint left, `open` in the accent colour right, the whole row is the link and opens in a new tab.
 - switches 44×24 in x blue; text fields and selects 230px wide, 6px corners, blue border and ring on focus.
 - colours follow x's theme (dark or light) while the window is open. everything lowercase.
 
