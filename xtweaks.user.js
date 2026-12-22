@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.18
+// @version      0.3.19
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume · old and new layout
 // @author       13c37
 // @license      MIT
@@ -163,6 +163,19 @@
     // changes save as they are made (switches act at once, see docs/settings-panel.md); a reload hint waits for close
     const onAtOpen = Object.fromEntries(MODULES.map((mod) => [mod.id, isOn(mod)]));
     let apply = false;
+    const applied = (mod) => {
+      if (running[mod.id]?.refresh) running[mod.id].refresh();
+      else if (running[mod.id]) apply = true;
+    };
+    // another tab may have saved since this page loaded: take its values over first, or the next change here would undo them
+    Object.assign(enabled, GM_getValue('modules', {}));
+    for (const mod of MODULES) {
+      const settings = store[mod.id];
+      const before = JSON.stringify(settings);
+      Object.assign(settings, mod.defaults, GM_getValue(mod.id, {}));
+      mod.load?.(settings);
+      if (JSON.stringify(settings) !== before) applied(mod);
+    }
     let filling = true;
     const save = () => {
       if (filling) return;
@@ -174,8 +187,7 @@
         enabled[mod.id] = on.checked;
         if (JSON.stringify(settings) === before) continue;
         GM_setValue(mod.id, { ...settings });
-        if (running[mod.id]?.refresh) running[mod.id].refresh();
-        else if (running[mod.id]) apply = true;
+        applied(mod);
       }
       GM_setValue('modules', { ...enabled });
     };
@@ -427,7 +439,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.10
+  // in sync with xembed 1.0.11
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -698,7 +710,7 @@
           btn = createButton();
           // shared order after share: download (save), copy embed (embed), open image (viewer)
           let slot = [...bar.children].find((c) => c.contains(share));
-          while (slot?.nextElementSibling?.matches('.xt-save-btn')) slot = slot.nextElementSibling;
+          while (slot?.nextElementSibling?.matches('.xt-save-btn, .xsave-btn')) slot = slot.nextElementSibling;
           slot ? slot.after(btn) : bar.append(btn);
         }
         if (!('styled' in btn.dataset)) unstyled.push([btn, share]);
@@ -768,7 +780,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.5
+  // in sync with xsave 1.8.6
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -799,11 +811,11 @@
           ['gifFps', 'gif frame rate', [['auto', 'auto (fits the clip)'], [10, '10 fps (smaller)'], [15, '15 fps'], [25, '25 fps (smoother)']]],
         ]],
       ],
-      // empty text falls back to the default, numbers (frame rates) are stored as numbers
+      // empty text falls back to the default, frame rates are stored as numbers
       clean(key, value) {
         if (typeof value !== 'string') return value;
         value = value.trim();
-        return value === '' ? DEFAULTS[key] : /^\d+$/.test(value) ? Number(value) : value;
+        return value === '' ? DEFAULTS[key] : key === 'gifFps' && /^\d+$/.test(value) ? Number(value) : value;
       },
       // live example of the file name, and one button per part that adds it where the cursor is
       helper(key, input) {
@@ -831,7 +843,7 @@
       const date = new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString().slice(0, 10);
       const filename = url ? new URL(url).pathname.split('/').pop().replace(/\.\w+$/, '') : '';
       const tokens = { user, id, n, date, type, filename };
-      return template
+      return String(template) // older versions stored a name of digits as a number
         .replace(/\{(\w+)\}/g, (m, key) => tokens[key] ?? m)
         .split(/[/\\]/)
         .map((part) => part.replace(/[:*?"<>|\x00-\x1f]/g, '_').trim())
@@ -1504,7 +1516,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.64
+  // in sync with twOpenOriginalImage 0.1.65
   //
   // The MIT License (MIT)
   // 
@@ -2948,6 +2960,13 @@
   } // end of copy_image_to_clipboard()
 
 
+  function alert_failed_downloads( img_urls ) {
+      if ( img_urls.length ) {
+          alert( 'Download failure:\n' + img_urls.join( '\n' ) );
+      }
+  } // end of alert_failed_downloads()
+
+
   function save_blob( filename, blob ) {
       function _save() {
           var blob_url = URL.createObjectURL( blob ),
@@ -3140,6 +3159,7 @@
                       else {
                           save_blob( zip_filename, zip_content );
                       }
+                      alert_failed_downloads( zip_img_urls.filter( ( img_url ) => ! img_info_dict[ img_url ].arrayBuffer ) );
                       
                       if ( w.opener && ( w === top ) && ( /^https?:\/\/pbs\.twimg\.com\/media\//.test( w.location.href ) ) ) {
                           // ダウンロード用に開かれた window を閉じる
@@ -6118,6 +6138,8 @@
                           
                           var filename_prefix = tweet_url ? get_filename_prefix( tweet_url ) : '';
                           
+                          var failed_img_urls = [];
+                          
                           // Download all images sequentially
                           async function download_single_image( img_url, index ) {
                               return new Promise( ( resolve, reject ) => {
@@ -6136,11 +6158,13 @@
                                               }
                                               else {
                                                   log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                                  failed_img_urls.push( img_url );
                                               }
                                               resolve();
                                           },
                                           onerror : function ( response ) {
                                               log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                              failed_img_urls.push( img_url );
                                               resolve(); // Continue even on error
                                           }
                                       } );
@@ -6154,6 +6178,7 @@
                                       } )
                                       .catch( error => {
                                           log_error( 'Download failure:', img_url, img_filename, error );
+                                          failed_img_urls.push( img_url );
                                           resolve(); // Continue even on error
                                       } );
                                   }
@@ -6171,6 +6196,7 @@
                           }
                           
                           button_loading_container_style.display = 'none';
+                          alert_failed_downloads( failed_img_urls );
                       } )();
                       
                       return false;

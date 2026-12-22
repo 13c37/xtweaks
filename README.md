@@ -98,6 +98,13 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.19
+
+- settings: changes saved in another tab are no longer undone by the next change here.
+- save: a file name of digits only (e.g. `2026`) works now; it broke the download before.
+- viewer: photos that fail to download are named in a message now instead of missing silently.
+- embed: the copy button keeps its place after the download button of [xsave](https://github.com/13c37/xsave) too.
+
 ### 0.3.18
 
 - settings: a **scripts** entry in x's left nav, right above more, opens the settings. it looks and collapses like x's own entries; with several 13c37 scripts installed it lists them, one entry for all.

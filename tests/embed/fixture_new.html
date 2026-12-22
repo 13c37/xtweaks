@@ -20,7 +20,7 @@ article article{width:auto}
 // embedded-tweet-frame. share is a base-ui menu trigger; the menu is portalled to <body>, points back to the trigger
 // with aria-labelledby, and "copy link" is the item with the icon-link icon. the photo viewer (/user/status/id/photo/n)
 // is a dialog whose action bar sits outside any article; /mediaviewer is the same dialog on another address.
-// ?xsave=1: xsave's download button already sits right after share. ?bare=1: a post wrapper without an inner article.
+// ?xsave=xt-save-btn: a download button with that class already sits right after share. ?bare=1: a post wrapper without an inner article.
 // on a profile (/user) the header has its own share, with no post behind it.
 const Q = new URLSearchParams(location.search);
 window.__xtoast = 0;
@@ -51,7 +51,7 @@ const profile = /^\/\w+$/.test(location.pathname) && location.pathname !== '/hom
   ? `<div id="profile"><button data-engagement-action="share" aria-label="Share profile" aria-haspopup="menu" id="base-ui-${++seq}">${icon()}</button></div>` : '';
 document.getElementById('timeline').innerHTML = profile + POSTS.map(post).join('') + bare + '<textarea id="compose"></textarea>';
 if (Q.get('xsave')) for (const share of document.querySelectorAll('[role=group] [data-engagement-action="share"]'))
-  share.parentElement.insertAdjacentHTML('afterend', `<button class="xt-save-btn">${icon()}</button>`);
+  share.parentElement.insertAdjacentHTML('afterend', `<button class="${Q.get('xsave')}">${icon()}</button>`);
 // ?likes=1: x's likes list, a dialog without a post's action row, open over the page
 if (Q.get('likes')) document.body.insertAdjacentHTML('beforeend', `<div role="dialog" aria-label="Liked by" id="likes"><button id="follow">Follow</button></div>`);
 const viewer = location.pathname.match(/^\/(\w+)\/status\/(\d+)\/(?:photo\/\d+|video\/\d+|mediaviewer)/);

@@ -555,6 +555,29 @@ async def new_client(p):
     check('Q12 direct messages switch off: x gets the click, no viewer', not await viewer_open(pg) and nav==['/spacex/status/222'], nav)
     await b.close()
 
+    # ---- P: a photo that can't be downloaded is named once everything else is saved ----
+    for action,post,bad in (('download_one','222','222_1'),('download_all','666','666_2'),('download_zip','111','111_2')):
+        b,ctx,pg,st=await setup(p,cfg_query(DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT=action),**new)
+        said=[]
+        async def dialog(d): said.append(d.message); await d.accept()
+        pg.on('dialog',dialog)
+        async def missing(r): await r.fulfill(status=404,body='',headers={'access-control-allow-origin':'*'})
+        await ctx.route(re.compile(rf'/media/{bad}\b'),missing)
+        await ev(pg,"""()=>{const Zip=window.JSZip,xhr=window.GM_xmlhttpRequest;window.__saved=0;
+            window.JSZip=function(){Zip.call(this);this.generateAsync=()=>Promise.resolve(new Blob(['zip']))};
+            window.GM_xmlhttpRequest=(o)=>xhr(o.responseType=='arraybuffer'?{...o,responseType:'blob'}:o);
+            window.saveAs=()=>{__saved++}}""")
+        await pg.click(f'#t{post} a[href$="/photo/1"]',modifiers=['Shift'])
+        for _ in range(60):
+            if said: break
+            await pg.wait_for_timeout(250)
+        await pg.wait_for_timeout(300)
+        saved,zipped=await ev(pg,"()=>[__saved,__zip.filter(n=>/-img/.test(n)).length]")
+        rest=[saved,zipped]=={'download_one':[0,0],'download_all':[5,0],'download_zip':[1,19]}[action]
+        ok=len(said)==1 and said[0].startswith('Download failure:') and said[0].count('https://')==1 and bad in said[0]
+        check(f'P {action}: one message names the photo that failed, the others are saved', ok and rest and not st['errs'], (said,saved,zipped,st['errs'][:2]))
+        await b.close()
+
 async def carousel(p):
     """setting VIEWER_CAROUSEL: one photo at a time, moved sideways with a transform (no layout, no scrolling)."""
     IC = '[class*=_image_overlay_image_container]'

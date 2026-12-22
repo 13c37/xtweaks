@@ -3,7 +3,7 @@
 // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
 // viewer() below is that script's code, unchanged except for its guard message. only the settings
 // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-// in sync with twOpenOriginalImage 0.1.64
+// in sync with twOpenOriginalImage 0.1.65
 //
 // The MIT License (MIT)
 // 
@@ -1447,6 +1447,13 @@ function copy_image_to_clipboard( img_url_or_promise ) {
 } // end of copy_image_to_clipboard()
 
 
+function alert_failed_downloads( img_urls ) {
+    if ( img_urls.length ) {
+        alert( 'Download failure:\n' + img_urls.join( '\n' ) );
+    }
+} // end of alert_failed_downloads()
+
+
 function save_blob( filename, blob ) {
     function _save() {
         var blob_url = URL.createObjectURL( blob ),
@@ -1639,6 +1646,7 @@ function download_zip( tweet_info_json ) {
                     else {
                         save_blob( zip_filename, zip_content );
                     }
+                    alert_failed_downloads( zip_img_urls.filter( ( img_url ) => ! img_info_dict[ img_url ].arrayBuffer ) );
                     
                     if ( w.opener && ( w === top ) && ( /^https?:\/\/pbs\.twimg\.com\/media\//.test( w.location.href ) ) ) {
                         // ダウンロード用に開かれた window を閉じる
@@ -4617,6 +4625,8 @@ function initialize( user_options ) {
                         
                         var filename_prefix = tweet_url ? get_filename_prefix( tweet_url ) : '';
                         
+                        var failed_img_urls = [];
+                        
                         // Download all images sequentially
                         async function download_single_image( img_url, index ) {
                             return new Promise( ( resolve, reject ) => {
@@ -4635,11 +4645,13 @@ function initialize( user_options ) {
                                             }
                                             else {
                                                 log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                                failed_img_urls.push( img_url );
                                             }
                                             resolve();
                                         },
                                         onerror : function ( response ) {
                                             log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                            failed_img_urls.push( img_url );
                                             resolve(); // Continue even on error
                                         }
                                     } );
@@ -4653,6 +4665,7 @@ function initialize( user_options ) {
                                     } )
                                     .catch( error => {
                                         log_error( 'Download failure:', img_url, img_filename, error );
+                                        failed_img_urls.push( img_url );
                                         resolve(); // Continue even on error
                                     } );
                                 }
@@ -4670,6 +4683,7 @@ function initialize( user_options ) {
                         }
                         
                         button_loading_container_style.display = 'none';
+                        alert_failed_downloads( failed_img_urls );
                     } )();
                     
                     return false;
