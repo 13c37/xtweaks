@@ -51,11 +51,14 @@ whatever x puts on top (reaction picker, its media viewer, menus, popovers, dial
 - capture-phase handlers that call `preventDefault` / `stopPropagation` check this first, and stay out while x's media viewer or a dialog is open over the element.
 - test it: a fixture with an x layer over the script's target, where the click must reach x's layer and the script must not react.
 
-## 10. one settings entry in x's nav for all scripts
+## 10. one settings entry in x's more menu for all scripts
 
-every script's settings open from one **scripts** entry in x's left nav, right above x's more, like 7tv and frankerfacez on twitch. the userscript manager's menu command stays as a fallback.
+every script's settings open from one **scripts** entry in x's more menu, right above settings and privacy. the userscript manager's menu command stays as a fallback.
 
-- the entry is a copy of x's more button (`[data-testid="AppTabBar_More_Menu"]` on the old layout, the last `button[aria-haspopup="menu"]` of the nav with the home link on x-web) with a gear icon and the label "Scripts", marked `data-13c37-settings`. a copy looks and collapses like x's own entries without own css.
-- whichever script runs first adds it, and puts it back when x re-renders its nav; the others see the attribute and add none.
-- a click creates an empty `[data-13c37-menu]` and fires `13c37:settings-menu` on `document`. every script that runs appends one `button[role=menuitem]` with its name that opens its own panel. one row: that panel opens at once; more: the rows show sorted in a menu above the entry; esc, a click elsewhere or the entry again close it.
-- reference code: xtweaks `src/core.js` (`navSettings`); checks: xtweaks `tests/nav`. the single scripts carry one self-contained copy, `navSettings(name, open)` with its own `.x13-menu` style, the same in each; checks: their `tests/nav_suite.py` (twOpenOriginalImage: section n of `tests/suite.py`).
+- x builds the menu on every open, outside the nav. the entry goes in front of x's own settings row (`[role="menu"] a[role="menuitem"][href="/settings"]`, the same on both layouts), never by position: x keeps hidden rows for other accounts and screen sizes in the dom.
+- it is a copy of that row, so size, colour and hover stay x's, without its `href`, ids and test ids, marked `data-13c37-settings`, with x's `icon-code` and the label "Scripts". x-web wraps each row in a div of its own, the old layout doesn't.
+- whichever script runs first adds it, once per open and again when x re-renders its rows; the others see the attribute in the menu and add none.
+- a click closes x's menu with a synthetic `esc`, creates an empty `[data-13c37-menu]` and fires `13c37:settings-menu` on `document`. every script that runs appends one `button[role=menuitem]` with its icon (24 × 24, filled, 2-unit strokes like x's) and name that opens its own panel. one row: that panel opens at once; more: the rows show sorted in a list where x's menu was, with x's menu colours, border and radius; esc or a click elsewhere closes it.
+- keyboard: x's arrow keys only know x's rows, so the entry handles the steps onto and off itself, enter and space. x hands the focus back to more when its menu is gone; it returns to the list or panel.
+- mixed versions: scripts from before this move (xtweaks 0.3.19 and older) put their entry into the left nav when they find no `data-13c37-settings`. the new ones hide it by css (removing it would make the old script add it again) and show the old script's row without an icon.
+- reference code: xtweaks `src/core.js` (`navSettings(name, icon, open)`), the same self-contained block in every script; checks: xtweaks `tests/nav`, the single scripts' `tests/nav_suite.py` (twOpenOriginalImage: section n of `tests/suite.py`).

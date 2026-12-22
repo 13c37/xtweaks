@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.19
+// @version      0.3.20
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume · old and new layout
 // @author       13c37
 // @license      MIT
@@ -257,101 +257,172 @@
     panel.focus();
   }
 
-  // ── settings entry in x's nav ────────────────────────────────────────────
-  // one "Scripts" entry above x's own "More" for all of the author's x scripts (docs/x-ui-rules.md, rule 10): a copy of
-  // x's More button, so it looks and collapses like x's own entries. a click asks every script for its row
-  // (NAV_EVENT); each one that runs adds a button to the menu that opens its panel. one script: its panel opens at once.
+  // ── settings entry in x's More menu ──────────────────────────────────────
+  // one "Scripts" row above "Settings and privacy" for all of the author's x scripts (docs/x-ui-rules.md, rule 10): a
+  // copy of x's settings row, so it looks like x's own. a click closes x's menu and asks every script for its row
+  // (13c37:settings-menu); each one that runs adds a button that opens its panel. one script: its panel opens at once.
   // the attribute names and the event are a contract between all of them; whichever script comes first adds the entry.
-  const NAV_EVENT = '13c37:settings-menu';
-  const NAV_ENTRY = 'data-13c37-settings';
-  const NAV_MENU = 'data-13c37-menu';
-  const GEAR = 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm-1.5 3.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0zM13.33 3h-2.66l-.5 2.4a7 7 0 0 0-1.6.93l-2.33-.78-1.33 2.3 1.83 1.63a7.1 7.1 0 0 0 0 1.84l-1.83 1.63 1.33 2.3 2.33-.78c.48.38 1.02.7 1.6.93l.5 2.4h2.66l.5-2.4a7 7 0 0 0 1.6-.93l2.33.78 1.33-2.3-1.83-1.63a7.1 7.1 0 0 0 0-1.84l1.83-1.63-1.33-2.3-2.33.78a7 7 0 0 0-1.6-.93zm-1.54 2h.42l.42 2.03.53.18c.62.21 1.18.54 1.66.96l.42.37 1.97-.66.21.36-1.55 1.38.11.55a5 5 0 0 1 0 1.92l-.11.55 1.55 1.38-.21.36-1.97-.66-.42.37c-.48.42-1.04.75-1.66.96l-.53.18-.42 2.03h-.42l-.42-2.03-.53-.18a5 5 0 0 1-1.66-.96l-.42-.37-1.97.66-.21-.36 1.55-1.38-.11-.55a5 5 0 0 1 0-1.92l.11-.55-1.55-1.38.21-.36 1.97.66.42-.37c.48-.42 1.04-.75 1.66-.96l.53-.18z';
+  // the same block is in every script.
+  function navSettings(name, icon, open) {
+    const EVENT = '13c37:settings-menu', ENTRY = 'data-13c37-settings', MENU = 'data-13c37-menu';
+    // x's own icon-code
+    const CODE = 'm10.85 10.5-3.11 3.42-1.48-1.34 1.89-2.08-1.89-2.08 1.48-1.34zM14.1 2.5q1.65-.02 2.7.06c.74.06 1.38.18 1.97.48a5 5 0 0 1 2.19 2.19c.3.6.42 1.23.48 1.96q.08 1.06.06 2.71v4.2q.02 1.65-.06 2.7a5 5 0 0 1-.48 1.97 5 5 0 0 1-2.19 2.19c-.6.3-1.23.42-1.96.48q-1.06.08-2.71.06H9.9q-1.65.02-2.7-.06a5 5 0 0 1-1.97-.48 5 5 0 0 1-2.19-2.19c-.3-.6-.42-1.23-.48-1.96q-.07-1.06-.06-2.71V9.9q-.02-1.65.06-2.7c.06-.74.18-1.38.48-1.97a5 5 0 0 1 2.19-2.19c.6-.3 1.23-.42 1.96-.48q1.06-.07 2.71-.06zm-4.2 2c-1.14 0-1.93 0-2.55.05-.6.05-.95.14-1.21.28a3 3 0 0 0-1.31 1.3 3 3 0 0 0-.28 1.22c-.05.62-.05 1.41-.05 2.55v4.2c0 1.14 0 1.93.05 2.55.05.6.14.95.28 1.21a3 3 0 0 0 1.3 1.31c.27.14.62.23 1.22.28.62.05 1.41.05 2.55.05h4.2c1.14 0 1.93 0 2.55-.05.6-.05.95-.14 1.21-.28a3 3 0 0 0 1.31-1.3c.14-.27.23-.62.28-1.22.05-.62.05-1.41.05-2.55V9.9c0-1.14 0-1.93-.05-2.55a3 3 0 0 0-.28-1.21 3 3 0 0 0-1.3-1.31 3 3 0 0 0-1.22-.28c-.62-.05-1.41-.05-2.55-.05z';
+    // x-web's own menu values; the fallbacks are the old layout's look.
+    // the nav rule hides the entry older versions of the scripts still add there
+    const CSS = `
+      nav [${ENTRY}] { display: none !important; }
+      [${ENTRY}] { cursor: pointer; }
+      [${ENTRY}]:hover, [${ENTRY}]:focus-visible { outline: 0; background-color: var(--x-hover-subtle, rgba(127, 127, 127, .15)); }
+      .x13-list { --bg: #fff; --fg: #0f1419; --glow: rgba(101, 119, 134, .2) 0 0 15px, rgba(101, 119, 134, .15) 0 0 3px 1px;
+        position: fixed; z-index: 2147483646; box-sizing: border-box; min-width: 180px; padding: 4px; border: .5px solid var(--x-border-normal, transparent);
+        border-radius: calc(16px * var(--x-radius-m, 1)); background: var(--x-bg-modal, var(--bg)); color: var(--x-fg-primary, var(--fg)); box-shadow: var(--x-shadow-lg, var(--glow));
+        font: 500 calc(15px * var(--x-font-scale, 1))/calc(20px * var(--x-font-scale, 1)) var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
+      .x13-list.x13-dark { --bg: #000; --fg: #e7e9ea; --glow: rgba(255, 255, 255, .2) 0 0 15px, rgba(255, 255, 255, .15) 0 0 3px 1px; }
+      .x13-list button { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 12px; border: 0; border-radius: calc(16px * var(--x-radius-m, 1));
+        background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .x13-list button:hover, .x13-list button:focus-visible { outline: 0; background: var(--x-hover-subtle, rgba(127, 127, 127, .15)); }
+      .x13-list svg, .x13-list button:not(:has(svg))::before { content: ""; flex: none; width: 20px; height: 20px; }`;
 
-  // x's More button: the old layout's by test id, x-web's as the menu button of the nav that holds the home link
-  function moreButton() {
-    const old = document.querySelector('[data-testid="AppTabBar_More_Menu"]');
-    if (old) return old;
-    const nav = document.querySelector('nav a[href="/home"]')?.closest('nav');
-    return nav ? [...nav.querySelectorAll(':scope > button[aria-haspopup="menu"]')].pop() || null : null;
-  }
-
-  function navEntry() {
-    if (document.querySelector(`[${NAV_ENTRY}]`)) return;
-    const more = moreButton();
-    if (!more) return;
-    const entry = more.cloneNode(true);
-    for (const name of ['id', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'data-testid', 'data-slot', 'data-state', 'data-popup-open'])
-      entry.removeAttribute(name);
-    for (const el of entry.querySelectorAll('[id], [data-testid]')) (el.removeAttribute('id'), el.removeAttribute('data-testid'));
-    entry.setAttribute(NAV_ENTRY, '');
-    entry.setAttribute('aria-label', 'Scripts');
-    entry.title = 'settings of the 13c37 scripts';
-    // the icon: x's own svg element with a gear inside, so its size and colour stay x's
-    const svg = entry.querySelector('svg');
-    if (svg) {
-      svg.removeAttribute('data-icon');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.innerHTML = `<path d="${GEAR}"></path>`;
-    }
-    // the label: the last element with text and no children ("More", in any language)
-    const label = [...entry.querySelectorAll('*')].filter((el) => !el.children.length && el.textContent.trim()).pop();
-    if (label) (label.textContent = 'Scripts', label.removeAttribute('data-label'));
-    entry.addEventListener('click', toggleMenu);
-    more.before(entry);
-  }
-
-  function toggleMenu(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    const open = document.querySelector(`[${NAV_MENU}]`);
-    if (open) return open.remove();
-    const entry = e.currentTarget;
-    const menu = h('div', { className: `xt-menu${isDark() ? ' xt-dark' : ''}`, role: 'menu' });
-    menu.setAttribute(NAV_MENU, '');
-    document.body.append(menu);
-    // every script of the set adds its row now
-    document.dispatchEvent(new CustomEvent(NAV_EVENT));
-    const rows = [...menu.children];
-    if (rows.length < 2) {
-      menu.remove();
-      return rows[0]?.click();
-    }
-    rows.sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach((row) => menu.append(row));
-    const box = entry.getBoundingClientRect();
-    menu.style.left = `${Math.round(box.left)}px`;
-    menu.style.bottom = `${Math.round(innerHeight - box.top + 4)}px`;
-    const close = (ev) => {
-      if (ev.type === 'keydown' ? ev.key !== 'Escape' : ev.type === 'pointerdown' && (menu.contains(ev.target) || entry.contains(ev.target))) return;
-      menu.remove();
+    const dark = () => {
+      const theme = document.documentElement.dataset.theme;
+      if (theme) return theme !== 'light';
+      const [r, g, b] = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
+      return r + g + b < 384;
     };
-    const off = new MutationObserver(() => {
-      if (menu.isConnected) return;
-      off.disconnect();
-      document.removeEventListener('pointerdown', close, true);
-      document.removeEventListener('keydown', close, true);
-      window.removeEventListener('resize', close);
-    });
-    off.observe(document.body, { childList: true });
-    document.addEventListener('pointerdown', close, true);
-    document.addEventListener('keydown', close, true);
-    window.addEventListener('resize', close);
-    menu.querySelector('button')?.focus();
-  }
+    const stop = (e) => (e.preventDefault(), e.stopPropagation());
+    const draw = (svg, d) => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill-rule', 'evenodd');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'currentColor');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.replaceChildren(path);
+      return svg;
+    };
 
-  function navSettings() {
-    // this script's row in the menu
-    document.addEventListener(NAV_EVENT, () => {
-      const menu = document.querySelector(`[${NAV_MENU}]`);
-      menu?.append(h('button', { type: 'button', role: 'menuitem', textContent: 'xtweaks', onclick: () => (menu.remove(), openSettings()) }));
+    // x's menu fades out and hands the focus back to More: once it's gone, return it to what we opened
+    const keepFocus = (menu) => {
+      const ours = document.activeElement;
+      if (ours === document.body || menu.contains(ours)) return;
+      const gone = new MutationObserver(() => {
+        if (menu.isConnected) return;
+        gone.disconnect();
+        requestAnimationFrame(() => ours.isConnected && !ours.closest('body > *').contains(document.activeElement) && ours.focus());
+      });
+      gone.observe(document.body, { childList: true, subtree: true });
+    };
+
+    const openList = (box) => {
+      document.querySelector(`[${MENU}]`)?.remove();
+      const list = document.createElement('div');
+      list.className = `x13-list${dark() ? ' x13-dark' : ''}`;
+      list.setAttribute('role', 'menu');
+      list.setAttribute('aria-label', 'Scripts');
+      list.setAttribute(MENU, '');
+      document.body.append(list);
+      // every script of the set adds its row now
+      document.dispatchEvent(new CustomEvent(EVENT));
+      const rows = [...list.children].sort((a, b) => a.textContent.localeCompare(b.textContent));
+      if (rows.length < 2) {
+        list.remove();
+        return rows[0]?.click();
+      }
+      list.append(...rows);
+      // where x's menu was, growing up from the same corner
+      list.style.left = `${box.left}px`;
+      list.style.bottom = `${innerHeight - box.bottom}px`;
+      const close = (e) => {
+        if (e.type === 'pointerdown' && list.contains(e.target)) return;
+        if (e.type === 'keydown') {
+          const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+          if (step) return stop(e), rows.at((rows.indexOf(document.activeElement) + step) % rows.length).focus();
+          if (e.key !== 'Escape') return;
+        }
+        list.remove();
+      };
+      const off = new MutationObserver(() => {
+        if (list.isConnected) return;
+        off.disconnect();
+        document.removeEventListener('pointerdown', close, true);
+        document.removeEventListener('keydown', close, true);
+        window.removeEventListener('resize', close);
+      });
+      off.observe(document.body, { childList: true });
+      document.addEventListener('pointerdown', close, true);
+      document.addEventListener('keydown', close, true);
+      window.addEventListener('resize', close);
+      rows[0].focus();
+    };
+
+    const addEntry = () => {
+      const settings = document.querySelector('[role="menu"] a[role="menuitem"][href="/settings"]');
+      const menu = settings?.closest('[role="menu"]');
+      if (!menu || menu.querySelector(`[${ENTRY}]`)) return;
+      // x-web wraps every row in a div of its own, the old layout doesn't
+      const wrapped = settings.parentElement.children.length === 1;
+      const row = wrapped ? settings.parentElement : settings;
+      const copy = row.cloneNode(true);
+      const entry = wrapped ? copy.firstElementChild : copy;
+      for (const el of [copy, ...copy.querySelectorAll('*')]) for (const attr of ['id', 'data-testid', 'href']) el.removeAttribute(attr);
+      entry.setAttribute(ENTRY, '');
+      // x's hover style wants it; x sets it itself on its own rows
+      entry.setAttribute('data-highlighted', '');
+      entry.tabIndex = -1;
+      entry.title = 'settings of the 13c37 scripts';
+      // x's own svg element with another path inside, so its size and colour stay x's
+      const svg = entry.querySelector('svg');
+      if (svg) (svg.removeAttribute('data-icon'), draw(svg, CODE));
+      // the label: the last element with text and no children ("Settings and privacy", in any language)
+      const label = [...entry.querySelectorAll('*')].filter((el) => !el.children.length && el.textContent.trim()).pop();
+      if (label) label.textContent = 'Scripts';
+
+      const go = (e) => {
+        stop(e);
+        const box = menu.getBoundingClientRect();
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+        openList(box);
+        keepFocus(menu);
+      };
+      entry.addEventListener('click', go);
+      // x's arrow keys only know x's rows: step onto and off ours here, leave the rest to x
+      menu.addEventListener('keydown', (e) => {
+        if (!entry.isConnected) return;
+        const at = document.activeElement;
+        if (at === entry && (e.key === 'Enter' || e.key === ' ')) return go(e);
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        const rows = [...menu.querySelectorAll('[role="menuitem"]')].filter((el) => el.offsetHeight);
+        const next = step && rows.includes(at) && rows[rows.indexOf(at) + step];
+        if (next && (at === entry || next === entry)) (stop(e), next.focus());
+      }, true);
+      row.before(copy);
+    };
+
+    // this script's row in the list
+    document.addEventListener(EVENT, () => {
+      const list = document.querySelector(`[${MENU}]`);
+      if (!list) return;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.setAttribute('role', 'menuitem');
+      row.append(draw(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), icon), name);
+      row.onclick = () => (list.remove(), open());
+      list.append(row);
     });
-    // x renders its nav late and again on some pages: add the entry whenever it's missing
+    // x builds its menu on every open: add the entry whenever it's missing
     let queued = false;
     const check = () => {
       queued = false;
-      navEntry();
+      addEntry();
     };
     // the script starts before the page has a body
     const watch = () => {
+      if (!document.querySelector('style[data-x13-list]')) {
+        const style = document.createElement('style');
+        style.setAttribute('data-x13-list', '');
+        style.textContent = CSS;
+        document.head.append(style);
+      }
       new MutationObserver(() => queued || ((queued = true), requestAnimationFrame(check))).observe(document.body, { childList: true, subtree: true });
       check();
     };
@@ -360,13 +431,6 @@
   }
 
   const CORE_CSS = `
-    .xt-menu { position: fixed; z-index: 2147483646; min-width: 180px; padding: 4px 0; border-radius: 16px; background: #fff; color: #0f1419;
-      box-shadow: rgba(101, 119, 134, .2) 0 0 15px, rgba(101, 119, 134, .15) 0 0 3px 1px;
-      font: 700 15px/20px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
-    .xt-menu.xt-dark { background: #000; color: #e7e9ea; box-shadow: rgba(255, 255, 255, .2) 0 0 15px, rgba(255, 255, 255, .15) 0 0 3px 1px; }
-    .xt-menu button { display: block; width: 100%; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-    .xt-menu button:hover, .xt-menu button:focus-visible { outline: 0; background: rgba(15, 20, 25, .1); }
-    .xt-menu.xt-dark button:hover, .xt-menu.xt-dark button:focus-visible { background: rgba(231, 233, 234, .1); }
     .xt-toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 2147483647; pointer-events: none;
       padding: 12px 16px; border-radius: 4px; background: var(--x-fg-brand, rgb(29, 155, 240)); color: #fff;
       font: 15px/20px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
@@ -439,7 +503,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.11
+  // in sync with xembed 1.0.12
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -780,7 +844,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.6
+  // in sync with xsave 1.8.7
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1516,7 +1580,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.65
+  // in sync with twOpenOriginalImage 0.1.66
   //
   // The MIT License (MIT)
   // 
@@ -7728,7 +7792,7 @@
   // photo pages (pbs.twimg.com) only run the modules that work there, and have no settings
   if (!IMAGE_PAGE) {
     GM_registerMenuCommand('settings', openSettings);
-    navSettings();
+    navSettings('xtweaks', 'M15 9.5A5.5 5.5 0 0 0 9.25 4l1.46 1.3a3.83 3.83 0 1 1-5.42 5.4L4 9.26q0-.05 0 0C4 12.29 6.46 15 9.5 15q1.14 0 2.12-.42l.61-.26 5.23 5.22a1.48 1.48 0 0 0 2.08-2.08l-5.22-5.23.26-.61q.41-.99.42-2.12m2 0a8 8 0 0 1-.34 2.24l4.3 4.3a3.47 3.47 0 1 1-4.92 4.92l-4.3-4.3A7.5 7.5 0 0 1 2 9.5C2 8.1 2.5 7 3 6l3.7 3.3a1.83 1.83 0 0 0 2.6-2.6L6 3c1-.5 2.1-1 3.5-1A7.5 7.5 0 0 1 17 9.5', openSettings);
   }
   startModules();
 })();
