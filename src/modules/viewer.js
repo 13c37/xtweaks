@@ -3,7 +3,7 @@
 // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
 // viewer() below is that script's code, unchanged except for its guard message. only the settings
 // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-// in sync with twOpenOriginalImage 0.1.66
+// in sync with twOpenOriginalImage 0.1.67
 //
 // The MIT License (MIT)
 // 
@@ -4351,8 +4351,13 @@ function initialize( user_options ) {
                 all_img_urls = [];
             
             if ( is_new_x_client() ) {
-                // the post's own action bar (reply / repost / like ...), not the one of a nested post
-                action_list = [ ... tweet.querySelectorAll( '[role="group"]' ) ].find( group => ( group.closest( 'article' ) === tweet ) && group.querySelector( '[data-engagement-action="reply"]' ) ) || null;
+                // the post's own action bar (reply / repost / like ...), not the one of a nested post. x makes it a role=group only
+                // once the post has a reply, repost or like, before that it is a plain div around the buttons
+                const
+                    reply_button = [ ... tweet.querySelectorAll( '[data-engagement-action="reply"]' ) ].find( ( element ) => element.closest( 'article' ) === tweet ),
+                    group = reply_button && reply_button.closest( '[role="group"]' );
+
+                action_list = ( group && tweet.contains( group ) ) ? group : ( reply_button ? reply_button.parentElement : null );
             }
             else if ( is_react_page() ) {
                 if ( ! action_list ) {
