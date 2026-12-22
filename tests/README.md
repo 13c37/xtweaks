@@ -29,3 +29,13 @@ covers:
 ```
 ffmpeg -f lavfi -i testsrc=size=64x48:rate=20:duration=2 -c:v libvpx-vp9 -pix_fmt yuv420p -movflags +faststart -map_metadata -1 -fflags +bitexact tests/save/clip.mp4
 ```
+
+## live canary
+
+```
+node tests/canary.js
+```
+
+asks the real servers, read-only and logged out, for what the x scripts rely on: x's new client entry script (how the viewer tells the layouts apart), x's stylesheet with its font, themes and every `--x-*` colour the script uses, the post text from each embed domain as discord's crawler sees it, and each module's `in sync with` marker against the single script's `@version` on `main`. what to look for is read from `xtweaks.user.js`. it can't see anything behind the login (post markup, menus, the photo viewer).
+
+exit 1 means something changed; exit 2 means a site refused some requests, which says nothing about the scripts. `.github/workflows/canary.yml` runs it on mondays and opens an issue when it fails. github switches scheduled workflows off after 60 days without repo activity; turn it back on under actions → canary.

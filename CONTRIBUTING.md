@@ -44,12 +44,13 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - the other way round too: a fix made here that applies to a single script goes there in the same round, with its own version bump; a panel fix in core goes to all three.
 - the viewer is copied as is, in the single script's style (see above); embed and save keep the single script's logic inside the module shape, so port the change, not the whole file.
 - each module's top comment ends with `in sync with <script> <version>`: set it to the single script's `@version` in the port pr. single-script releases without anything to port (only its own header, menu or settings window) still move the marker, in a `docs:` pr without a version bump.
-- the weekly cloud check (design in twOpenOriginalImage's [docs/low-maintenance.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/low-maintenance.md)) reports a single script whose `@version` is ahead of the marker, and a single-script code change with no counterpart here after a day.
+- the weekly live canary (see tests) fails when a single script's `@version` is ahead of its marker.
 
 ### tests
 
 - run `node build.js`, then every `tests/<module>/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
 - a bug fix comes with a check that fails without it; new behaviour comes with checks. a ported module brings its single script's checks along. the fixtures copy how x builds its pages: when x changes its markup, change the fixture first.
+- `.github/workflows/canary.yml` checks the real x.com and the embed domains once a week, for all of the author's x scripts, and opens an issue labelled `canary` when something they rely on changed (what it checks: [tests/README.md](tests/README.md#live-canary)). only add checks for things that break a script; no feature switch, release or feedback watching.
 - the suite cannot see the real x: check user-facing changes in the real browser on both layouts before merging (see testing setup).
 
 ### releases
