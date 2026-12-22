@@ -132,6 +132,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.4.2
+
+- fix: on the new layout, posts without any reply, repost or like had no open image button, `v` opened another post, and a click on a quoted photo left out the outer post.
+
 ### 0.4.1
 
 - fix: on the new layout, posts without any reply, repost or like had no copy embed button.

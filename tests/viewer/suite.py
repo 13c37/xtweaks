@@ -124,7 +124,7 @@ async def close_viewer(pg):
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
 async def buttons(pg):
     """[article id, sits in an action bar] for every post button."""
-    return await ev(pg, """()=>[...document.querySelectorAll('.twOpenOriginalImageButton')].map(c=>{const g=c.closest('[role=group]');
+    return await ev(pg, """()=>[...document.querySelectorAll('.twOpenOriginalImageButton')].map(c=>{const g=c.closest('.bar,[role=group]');
         return [c.closest('article')?.id, !!g && !!g.querySelector('[data-engagement-action="reply"]')]}).sort()""")
 def ids(post, n): return [f'{post}_{i}' for i in range(1, n + 1)]
 def cfg_query(**options): return '?cfg=' + urllib.parse.quote(json.dumps(options))
@@ -198,6 +198,8 @@ async def new_client(p):
     await pg.wait_for_timeout(500)
     got=await buttons(pg)
     check('I1 new client: one button per photo post, in its action bar', got==[[a,True] for a in ['t1010','t111','t222','t333','t666','t777']], got)
+    bar=await ev(pg,"()=>{const b=document.querySelector('#t333 > .bar');return [b.getAttribute('role'),b.querySelectorAll(':scope > .twOpenOriginalImageButton').length,document.querySelectorAll('#t444 .twOpenOriginalImageButton').length]}")
+    check('I1b new client: also on a post without any reply, repost or like, whose bar has no role; none on its quote', bar==[None,1,0], bar)
     if got:
         await pg.click('#t666 .twOpenOriginalImageButton button')
     shots=await shown(pg,6)
@@ -422,6 +424,11 @@ async def new_client(p):
     check('L7 post button: x\'s secondary text colour (dark)', c0=='rgb(113, 118, 123)', c0)
     check('L8 post button hover: x\'s accent colour', c1=='rgb(120, 86, 255)', c1)
     check('L9 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&outer=1',**new)
+    await pg.wait_for_timeout(500)
+    got=[await buttons(pg),await ev(pg,"()=>document.querySelectorAll('#column > .twOpenOriginalImageButton').length")]
+    check('I1c new client: a group around the posts is never taken for a bar', got==[[[a,True] for a in ['t1010','t111','t222','t333','t666','t777']],0], got)
     await b.close()
     # ---- U: post button follows the shared x ui rules (order after share, share's look) ----
     b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&siblings=1&shareicon=1',**new)
