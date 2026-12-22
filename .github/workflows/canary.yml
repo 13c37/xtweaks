@@ -1,0 +1,63 @@
+name: canary
+
+# checks once a week that x.com and the embed domains still give the x scripts what they need
+# (tests/canary.js), read-only and logged out. a failed check opens one issue labelled "canary";
+# later runs only comment when something new fails. a site that refuses the runner only warns.
+
+on:
+  schedule:
+    - cron: '43 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: check x.com and the embed domains
+        id: canary
+        run: |
+          set +e
+          node tests/canary.js | tee canary.txt
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if grep -q '^SKIP' canary.txt; then echo "::warning::a site refused the runner, some checks were skipped"; fi
+          if [ "$code" = 2 ]; then exit 0; fi
+          exit "$code"
+
+      - name: report what broke
+        if: failure() && steps.canary.outputs.code != ''
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "the weekly canary found something the x scripts rely on that no longer works ([run]($run_url)):"
+            echo
+            echo '```'
+            cat canary.txt
+            echo '```'
+            echo
+            echo "what each check covers: \`tests/canary.js\`. a fix usually belongs in the single script too."
+          } > body.md
+          gh label create canary --color d93f0b --description "weekly live check failed" 2>/dev/null || true
+          open=$(gh issue list --label canary --state open --json number --jq '.[0].number // empty')
+          if [ -z "$open" ]; then
+            gh issue create --title "canary: x, an embed domain or a single script changed" --label canary --body-file body.md
+            exit 0
+          fi
+          gh issue view "$open" --json body,comments --jq '.body, .comments[].body' > known.txt
+          if [ ! -s canary.txt ] || grep '^FAIL' canary.txt | grep -qvFf <(grep '^FAIL' known.txt); then
+            gh issue comment "$open" --body-file body.md
+          fi
