@@ -1,8 +1,8 @@
 **four x (twitter) tweaks in one script, each with its own switch**: embed links for discord, a download button, an original-size photo viewer, and the mouse wheel on a video's volume. one settings panel for all of them.
 
-<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo.webp" alt="demo: open a photo, step through the post, copy the embed link, download every photo, then change the viewer's background and size" width="800">
+<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo.webp" alt="demo: drag through the photos, open them in original size, step through the post with j and k, fit to width, copy a link that embeds, download every photo at once" width="800">
 
-<sub>demo artwork: @hex_termina, @shockyoupan</sub>
+<sub>demo artwork: @hex_termina</sub>
 
 <img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/settings.webp" alt="the xtweaks settings panel" width="300">
 
