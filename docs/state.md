@@ -7,7 +7,7 @@
 - ci: build check, `node --check`, one playwright suite per module (in parallel), actionlint. `canary.yml` checks the real x.com weekly. `release.yml` releases every new `@version` (0.1.0 first).
 - released as 0.4.2, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
 - last recorded real-browser check by the maintainer: 0.3.x works (reported 2026-12-13); before that 0.1.1 on helium + violentmonkey, both layouts.
-- 0.4.0 and later: not tested by the maintainer yet. the 0.4.2 build was run inside the real page (new layout, 2026-12-22, with stand-ins for the userscript manager): copy embed and open image on posts with and without counts, the filters below, **show**. not checked: the build in a userscript manager, the old layout.
+- 0.4.0 and later: not tested by the maintainer yet. the 0.4.2 build was run inside the real page (new layout, 2026-12-22, with stand-ins for the userscript manager): copy embed and open image on posts with and without counts, the filters for reposts, blue-check replies and suggestions (who to follow), **show**. not checked: the build in a userscript manager, the old layout.
 - filter: checked live on the new layout (2026-12-22): reposts, words, ai labels, verified replies, the who-to-follow row. not seen live, only covered by fixtures: ads, discover more, premium offers, the side column cards, hiding a paid partnership post, and the whole old layout.
 
 ## next
