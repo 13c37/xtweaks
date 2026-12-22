@@ -1,0 +1,96 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>x (x-web layout)</title>
+<style>
+:root{--x-bg-primary:#000;--x-fg-primary:#fff;--x-fg-secondary:#999;--x-border-normal:#ffffff26;--x-fg-brand:#1d9bf0}
+body{margin:0;font:15px Arial,sans-serif;background:var(--x-bg-primary);color:var(--x-fg-primary)}
+main{width:600px} ul{position:relative;margin:0;padding:0;list-style:none} li{position:absolute;top:0;left:0;width:100%}
+[role=article]{padding:12px;border-bottom:1px solid #333;min-height:90px} aside{position:fixed;left:640px;top:0;width:300px}
+</style></head>
+<body><main><div><ul data-virtualized></ul></div></main>
+<aside><section id="s-news">news</section><section id="s-follow"><div data-who-to-follow>who to follow</div></section>
+<section id="s-premium"><a href="/i/premium_sign_up">subscribe</a></section></aside>
+<script>/*list.js*/</script>
+<script>
+// x-web client as on x.com in dec 2026: no #react-root, rows are li[data-index][data-key=<entry id>], every element has a
+// react fiber, and the posts live in a relay store that hangs on a provider far above them.
+const DATA = /*data*/;
+const Q = new URLSearchParams(location.search);
+const records = new Map();
+/** a relay record; objects inside become records of their own, linked by { __ref } */
+function record(id, type, fields) {
+  const out = { __id: id, __typename: type };
+  for (const [key, v] of Object.entries(fields)) {
+    out[key] = v && typeof v === 'object' && !Array.isArray(v) && !v.__ref ? { __ref: record(`${id}:${key}`, key, v) } : v;
+  }
+  records.set(id, out);
+  return id;
+}
+const ref = (id) => ({ __ref: id });
+const user = (u) => ref(record(btoa(`User:${u.id}`), 'User', { rest_id: u.id, core: { screen_name: u.handle, name: u.name },
+  verification: { is_blue_verified: u.blue, verified_type: u.type }, relationship_perspectives: u.following === null ? null : { following: u.following } }));
+function tweet(p) {
+  return ref(record(btoa(`Tweet:${p.id}`), 'Tweet', { rest_id: p.id, core: p.user ? { user_results: { result: user(p.user) } } : null,
+    details: { full_text: p.text, display_text_range: [p.from, p.text.length] }, note_tweet: p.note ? { note_tweet_results: { result: { text: p.note } } } : null,
+    reply_to_results: p.replyTo ? { rest_id: p.replyTo } : null,
+    legacy: { conversation_id_str: p.root, retweeted_status_results: p.repostOf ? { result: tweet(p.repostOf) } : null },
+    content_disclosure: { ai_generated_disclosure: { has_ai_generated_media: p.ai }, advertising_disclosure: p.paid ? { is_paid_promotion: true } : null } }));
+}
+record('client:root:viewer', 'Viewer', { user_results: { result: user(DATA.me) } });
+for (const p of DATA.posts) {
+  tweet(p);
+  record(`timeline:${p.id}`, 'TimelineTweet', { tweet_results: { result: tweet(p) }, promoted_metadata: p.ad ? { disclosure_type: p.ad } : null });
+  record(`item:${p.id}`, 'TimelineTimelineItem', { content: ref(`timeline:${p.id}`) });
+}
+window.__records = records;
+const provider = { memoizedProps: { value: { getStore: () => ({ getSource: () => records }) } }, return: null };
+const later = [];
+function fiber(el, up) { if (Q.has('late') && later) later.push([el, up]); else el.__reactFiber$x = up; }
+const byId = Object.fromEntries(DATA.posts.map((p) => [p.id, p]));
+
+function article(id) {
+  const p = byId[id];
+  const s = p.repostOf || p;
+  const box = document.createElement('div');
+  box.id = `t${id}`;
+  box.tabIndex = 0;
+  box.setAttribute('role', 'article');
+  box.setAttribute('data-navigation-stop', '');
+  box.innerHTML = `<article role="none">${p.repostOf ? '<svg data-icon="icon-repost-fill" width="9" height="9"></svg>' : ''}<b>@${s.user?.handle}</b> <a href="/${s.user?.handle}/status/${s.id}">1h</a><p></p>
+    <div data-slot="embedded-tweet-frame"><article>quoted</article></div></article>`;
+  box.querySelector('p').textContent = s.text;
+  box.onclick = () => (window.__openedPost = id);
+  return box;
+}
+const PROMPTS = { 'who-to-follow-1': '<h2>Who to follow</h2><div tabindex="0" data-navigation-stop>@someone</div><a href="/i/connect_people">Show more</a>',
+  'messageprompt-1': '<h2>Get premium</h2><a href="/i/premium_sign_up">Subscribe</a>', 'leading-row': 'show posts' };
+function create({ key, ids }, i) {
+  const li = document.createElement('li');
+  li.dataset.index = i;
+  li.dataset.key = key;
+  const top = { memoizedProps: { item: { entry_id: key } }, stateNode: li, return: provider };
+  const inner = document.createElement('div');
+  li.append(inner);
+  fiber(inner, { memoizedProps: {}, stateNode: inner, return: top });
+  if (!ids.length) inner.innerHTML = PROMPTS[key] || '';
+  for (const id of ids) {
+    const cell = document.createElement('div');
+    cell.append(article(id));
+    inner.append(cell);
+    // a recycled server page: the post is in the dom before react knows it
+    fiber(cell.querySelector('article'), { memoizedProps: { tweetResults: {} }, return: { memoizedProps: { timelineTweet: { __id: `timeline:${id}` } },
+      return: { memoizedProps: { item: { __id: `item:${id}` } }, return: top } } });
+  }
+  return li;
+}
+let list;
+window.__go = (path) => {
+  if (path !== location.pathname) history.pushState({}, '', path);
+  list?.end();
+  scrollTo(0, 0);
+  const all = DATA.lists[path] || [];
+  let at = 20;
+  list = makeList({ box: document.querySelector('ul'), create, more: () => all.slice(at, (at += 20)) });
+  list.add(all.slice(0, 20));
+};
+window.__go(location.pathname);
+if (Q.has('late')) setTimeout(() => { for (const [el, up] of later.splice(0)) el.__reactFiber$x = up; window.__hydrated = true; }, 500);
+</script></body></html>

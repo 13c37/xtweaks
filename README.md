@@ -1,6 +1,6 @@
 # xtweaks
 
-four tweaks for x (twitter) in one userscript. each has its own switch. works on the new x layout (x-web) and the old one.
+five tweaks for x (twitter) in one userscript. each has its own switch. works on the new x layout (x-web) and the old one.
 
 [![greasy fork version](https://img.shields.io/greasyfork/v/610378?label=greasy%20fork)](https://greasyfork.org/en/scripts/610378-xtweaks)
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610378?label=installs)](https://greasyfork.org/en/scripts/610378-xtweaks)
@@ -26,7 +26,7 @@ want only one tweak? the single scripts stay maintained.
 
 <br clear="both">
 
-## the four tweaks
+## the five tweaks
 
 | tweak | what it does |
 |---|---|
@@ -34,6 +34,7 @@ want only one tweak? the single scripts stay maintained.
 | **download button** | one click in the post or the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` or the original `.mp4`. quoted posts included, file names by your own template. <br>single script: [xsave](https://github.com/13c37/xsave) |
 | **embed links** | share, then **copy embed link**, or <kbd>ctrl</kbd> <kbd>c</kbd> on a focused post: copies a `vxtwitter.com` link, so the post shows up in discord, telegram and co. other domains: fixupx.com, o.fixupx.com or your own. <br>single script: [xembed](https://github.com/13c37/xembed) |
 | **wheel on volume** | scroll over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step. anywhere else the wheel scrolls as usual. |
+| **filter** | hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick. every filter is off until you switch it on. |
 
 ## install
 
@@ -101,6 +102,24 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 | single downloads use zip file names | on | `user-id-img1.jpg` like inside the zip |
 | drop “-orig” from file names | off | |
 
+### filter
+
+hides posts on your screen only: no requests, no blocking or muting, nothing changes on your account. all filters are off by default and work at once when switched on.
+
+| setting | hides | new layout | old layout |
+|---|---|---|---|
+| ads | promoted posts | yes | yes |
+| suggestions | who to follow, discover more and premium offers, in the timeline and the side column | yes | no |
+| reposts | reposts by others, except on a profile's own reposts tab | yes | yes |
+| replies from blue-check accounts | replies below an opened post, except from people you follow and the original poster. gold and grey checks stay | yes | yes |
+| ai-generated and paid partnership | posts x labels as one of them | yes | no |
+| posts with these words | posts with a word of your list in the text, name or handle | yes | yes |
+
+- **never hidden**: the opened post, the posts it replies to, your own posts, and everything in notifications, messages, bookmarks, history and likes. when x's data for a post is missing, the post stays.
+- **words**: separated by commas. a plain word matches whole words in any case (`cat` doesn't match `category`), `@name` matches a handle. `/regex/` works too and ignores case unless you add flags (`/Foo/u`). an invalid regex is ignored and named in the settings.
+- **show hidden posts as**: nothing, or one line with the reason and a **show** button. after 20 hidden posts in a row the next ones always take up a line, so x doesn't load more without end.
+- **old layout**: posts that were loaded before you switched on the first filter need a reload. suggestions and labels are left out there because they couldn't be checked.
+
 ## troubleshooting
 
 - **nothing happens**: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
@@ -108,9 +127,14 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 - **clicking a photo opens x's own view**: *clicking a photo opens the original* is off, or the photo viewer is switched off (the post button and <kbd>v</kbd> work either way when it's on).
 - **download button shows fail right away**: neither the page data nor the embed api had the post (deleted, protected or age-restricted posts). reload the page and retry.
 - **nothing downloads with tampermonkey**: settings → downloads (beta) → set download mode to **browser api** and make sure `jpg`, `png`, `webp`, `mp4` and `gif` are in the whitelist. the fetch fallback covers most other cases.
+- **posts are missing**: a filter may hide them. set *show hidden posts as* to one line to see what is hidden and why.
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.4.0
+
+- new: **filter** hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick. every filter is off until you switch it on in the settings.
 
 ### 0.3.20
 
