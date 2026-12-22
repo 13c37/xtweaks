@@ -153,6 +153,10 @@ async def layout_checks(p, layout):
     got = await buttons(pg)
     size, box, colour = (22, 38, 'rgb(113, 118, 123)') if layout == 'new' else (20, 36, 'rgb(83, 100, 113)')
     want = [[i, 'Copy embed link', True, size, box, colour] for i in ('1001', '1002', '1004')[:3 if layout == 'new' else 2]]
+    if layout == 'new':
+        got_bar = await ev(pg, "() => [...document.querySelectorAll('article:not(.outer)')].filter((a) => a.querySelector('.bar')).map((a) => [a.id, a.querySelector('.bar').getAttribute('role'), a.querySelectorAll('.bar > .xt-embed-btn').length])")
+        check("N14b button: also on a post without any reply, repost or like, whose bar has no role", got_bar == [['t1001', None, 1], ['t1002', 'group', 1], ['t1004', 'group', 1]], got_bar)
+    want_buttons = want
     check(f"{T}14 button: one per post, right after share, none on quotes, x's icon size and colour", got == want, got)
     await pg.click('#t1002 .xt-embed-btn'); await pg.wait_for_timeout(100)
     got = await clip(pg)
@@ -176,6 +180,13 @@ async def layout_checks(p, layout):
     check(f'{T}19 toast off: no toast', await toast(pg) is None)
     await b.close()
 
+    if layout == 'new':
+        b, pg, st = await setup(p, layout, query=cfg(button=True) + '&outer=1')
+        await pg.wait_for_timeout(400)
+        got = await buttons(pg)
+        check('N14c button: a group around the posts is never taken for a bar', got == want_buttons, got)
+        await b.close()
+
 async def viewer(p):
     for query, extra, tag in (('', '/photo/2', 'V1 photo viewer: copies the post with /photo/2'),
                               (cfg(photo=False), '', 'V2 photo viewer, photo number off: the post without /photo/n')):
@@ -190,6 +201,13 @@ async def viewer(p):
             check('V3 photo viewer: ctrl+c copies the photo link', got == [['gm', fx('nasa', '1001', '/photo/2')]], got)
             check('V4 photo viewer: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
+
+    b, pg, st = await setup(p, 'new', '/nasa/status/1001/photo/2', cfg(button=True))
+    got = [x[:3] for x in await buttons(pg) if x[0] == 'viewer']
+    await pg.click('[role=dialog] .xt-embed-btn'); await pg.wait_for_timeout(100)
+    copied = await clip(pg)
+    check('V4b photo viewer: one button after share, copies the photo link', got == [['viewer', 'Copy embed link', True]] and copied == [['gm', fx('nasa', '1001', '/photo/2')]], (got, copied))
+    await b.close()
 
     # /mediaviewer: same dialog, another address; no per-route list in the script
     b, pg, st = await setup(p, 'new', '/nasa/status/1001/mediaviewer')
