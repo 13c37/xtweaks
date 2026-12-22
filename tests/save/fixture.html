@@ -27,7 +27,7 @@ const foreign = (p) => p.late ? '<div class="foreign"><button><svg viewBox="0 0 
 const actions = (p = {}) => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
   <div><button data-testid="reply">${icon}</button></div><div><button data-testid="retweet">${icon}</button></div>
   <div><button data-testid="like">${icon}</button></div><div><button data-testid="bookmark">${icon}</button></div>
-  <div><button aria-label="Share post">${icon}</button></div>${foreign(p)}</div>`;
+  <div><button aria-label="Share post" aria-haspopup="menu">${icon}</button></div>${foreign(p)}</div>`;
 const post = (p) => `<div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0" id="t${p.id}">
   <div><a href="/${p.user}">@${p.user}</a> · <a href="/${p.user}/status/${p.id}"><time datetime="2026-12-01T00:00:00.000Z">dec 1</time></a></div>
   <div data-testid="tweetText">post ${p.id}</div><div>${media(p.media)}</div>${quote(p.quote)}${actions(p)}</article></div>`;

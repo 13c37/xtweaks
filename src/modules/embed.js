@@ -1,6 +1,6 @@
 // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
 // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-// in sync with xembed 1.0.12
+// in sync with xembed 1.0.13
 defineModule((() => {
   const DOMAINS = [
     ['vxtwitter.com', 'vxtwitter.com'],
@@ -269,9 +269,8 @@ defineModule((() => {
       if (!share || !postAt(share)) return btn?.remove();
       if (!btn) {
         btn = createButton();
-        // shared order after share: download (save), copy embed (embed), open image (viewer)
-        let slot = [...bar.children].find((c) => c.contains(share));
-        while (slot?.nextElementSibling?.matches('.xt-save-btn, .xsave-btn')) slot = slot.nextElementSibling;
+        // shared order after share: copy embed (embed), download (save), open image (viewer)
+        const slot = [...bar.children].find((c) => c.contains(share));
         slot ? slot.after(btn) : bar.append(btn);
       }
       if (!('styled' in btn.dataset)) unstyled.push([btn, share]);

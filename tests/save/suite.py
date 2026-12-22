@@ -207,6 +207,18 @@ async def buttons(pg):
 def by_post(got): return {i: rest for i, *rest in got}
 def want(labels, **over): return {P[n]['id']: over.get(n, [label, 'idle', False, True]) for n, label in labels.items()}
 
+ROW = """(id) => { const c = [...document.querySelector(`#t${id} .xt-save-btn`).parentElement.children];
+    return c.slice(c.findIndex((x) => x.querySelector('[data-engagement-action=share], [aria-label="Share post"]')) + 1).map((x) => x.className); }"""
+
+async def after_embed(pg):
+    """the late post's row after share, with xembed's copy embed button already there before the download button"""
+    await ev(pg, """(id) => { const b = document.querySelector(`#t${id} .xt-save-btn`);
+        b.previousElementSibling.after(Object.assign(document.createElement('button'), { className: 'xembed-btn' })); b.remove(); }""", P['late']['id'])
+    await pg.wait_for_timeout(300)
+    got = await ev(pg, ROW, P['late']['id'])
+    await ev(pg, "() => document.querySelector('.xembed-btn').remove()")
+    return got
+
 async def click(pg, p): await pg.click(f"#t{P[p]['id']} .xt-save-btn")
 async def btn(pg, p, prop): return await ev(pg, f"() => document.querySelector('#t{P[p]['id']} .xt-save-btn')?.{prop}")
 
@@ -294,6 +306,8 @@ async def old_layout(p):
     order = await ev(pg, f"""() => {{ const b = document.querySelector('#t{P['late']['id']} .xt-save-btn');
         return [!!b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]'), b.nextElementSibling?.className, getComputedStyle(b.querySelector('svg')).width]; }}""")
     check('A16 old layout: button goes right after share, before another script\'s button, and copies share\'s icon', order == [True, 'foreign', '20px'], order)
+    got = await after_embed(pg)
+    check('A16b old layout: button order: share, copy embed (xembed), download, then other scripts', got == ['xembed-btn', 'xt-save-btn', 'foreign'], got)
 
     await click(pg, 'emb'); state = await settle(pg, 'emb')
     got = await downloads(pg)
@@ -337,6 +351,8 @@ async def new_layout(p):
     order = await ev(pg, f"""() => {{ const b = document.querySelector('#t{P['late']['id']} .xt-save-btn');
         return [!!b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]'), b.nextElementSibling?.className, getComputedStyle(b.querySelector('svg')).width]; }}""")
     check('B12 x-web: button goes right after share, before another script\'s button, and copies share\'s icon', order == [True, 'foreign', '22px'], order)
+    got = await after_embed(pg)
+    check('B12b x-web: button order: share, copy embed (xembed), download, then other scripts', got == ['xembed-btn', 'xt-save-btn', 'foreign'], got)
 
     await click(pg, 'nasa'); await settle(pg, 'nasa'); await downloads(pg)
     await ev(pg, f"() => window.__recycle('{P['nasa']['id']}', '{P['spacex']['id']}')"); await pg.wait_for_timeout(300)
@@ -624,6 +640,21 @@ async def modules(p):
         check(f"{tag[:2]}a {tag[3:]}: no page errors", not st['errs'], st['errs'][:2])
         await b.close()
 
+async def both_buttons(p):
+    """xtweaks' own copy embed and download button in one row, whichever comes first"""
+    for layout in ('old', 'new'):
+        b, pg, st = await setup(p, layout)
+        await ev(pg, "() => localStorage.setItem('gm:embed', JSON.stringify({ button: true }))")
+        await goto(pg, 'https://x.com/home')
+        first = await ev(pg, ROW, P['nasa']['id'])
+        await ev(pg, "(id) => document.querySelector(`#t${id} .xt-save-btn`).remove()", P['nasa']['id']); await pg.wait_for_timeout(300)
+        save_last = await ev(pg, ROW, P['nasa']['id'])
+        await ev(pg, "(id) => document.querySelector(`#t${id} .xt-embed-btn`).remove()", P['nasa']['id']); await pg.wait_for_timeout(300)
+        embed_last = await ev(pg, ROW, P['nasa']['id'])
+        got = [first, save_last, embed_last]
+        check(f'O1 {layout} layout: both buttons on: share, copy embed, download, whichever is added last', got == [['xt-embed-btn', 'xt-save-btn']] * 3 and not st['errs'], (got, st['errs'][:2]))
+        await b.close()
+
 async def second_copy(p):
     b, pg, st = await setup(p, 'old', copies=2)
     got = await buttons(pg)
@@ -663,7 +694,7 @@ async def relay(p):
 
 async def main():
     async with async_playwright() as p:
-        for part in (old_layout, new_layout, viewer, immersive, fallbacks, settings, gifs, modules, second_copy, relay):
+        for part in (old_layout, new_layout, viewer, immersive, fallbacks, settings, gifs, modules, both_buttons, second_copy, relay):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

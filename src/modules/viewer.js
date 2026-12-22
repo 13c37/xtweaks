@@ -4819,7 +4819,7 @@ function initialize( user_options ) {
             } // end of get_share_button()
             
             function insert_after_share() {
-                // shared order of the author's scripts: share, download (xsave), copy embed link (xembed), open image (this)
+                // shared order of the author's scripts: share, copy embed link (xembed), download (xsave), open image (this)
                 var share = get_share_button(),
                     slot = share && [ ... action_list.children ].find( ( child ) => child.contains( share ) );
                 

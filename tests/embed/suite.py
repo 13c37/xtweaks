@@ -217,9 +217,9 @@ async def rules(p):
         b, pg, st = await setup(p, 'new', query=cfg(button=True) + '&xsave=' + other)
         got = await ev(pg, """(other) => [...document.querySelectorAll('[role=group]')].map((g) => {
             const b = g.querySelector('.xt-embed-btn');
-            return !!b && b.previousElementSibling?.matches('.' + other) && b.previousElementSibling.previousElementSibling.contains(g.querySelector('[data-engagement-action=share]'));
+            return !!b && b.previousElementSibling?.contains(g.querySelector('[data-engagement-action=share]')) && !!b.nextElementSibling?.matches('.' + other);
         })""", other)
-        check(f'{tag} button order: share, download (.{other}), copy embed', got and all(got), got)
+        check(f'{tag} button order: share, copy embed, download (.{other})', got and all(got), got)
         check(f'{tag} button order: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
 

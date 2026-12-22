@@ -112,6 +112,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 
 ## changelog
 
+### 0.3.21
+
+- the row reads share, copy embed, download now: the copy embed button and the download button swapped places. running [xembed](https://github.com/13c37/xembed) or [xsave](https://github.com/13c37/xsave) next to this? update those too.
+
 ### 0.3.20
 
 - settings open from **scripts** in x's more menu now, right above settings and privacy, instead of x's left nav. new icons, and the list of several scripts looks like x's own menus.

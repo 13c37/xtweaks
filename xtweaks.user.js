@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.20
+// @version      0.3.21
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume · old and new layout
 // @author       13c37
 // @license      MIT
@@ -503,7 +503,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.12
+  // in sync with xembed 1.0.13
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -772,9 +772,8 @@
         if (!share || !postAt(share)) return btn?.remove();
         if (!btn) {
           btn = createButton();
-          // shared order after share: download (save), copy embed (embed), open image (viewer)
-          let slot = [...bar.children].find((c) => c.contains(share));
-          while (slot?.nextElementSibling?.matches('.xt-save-btn, .xsave-btn')) slot = slot.nextElementSibling;
+          // shared order after share: copy embed (embed), download (save), open image (viewer)
+          const slot = [...bar.children].find((c) => c.contains(share));
           slot ? slot.after(btn) : bar.append(btn);
         }
         if (!('styled' in btn.dataset)) unstyled.push([btn, share]);
@@ -844,7 +843,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.7
+  // in sync with xsave 1.8.8
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1462,7 +1461,7 @@
 
       /**
        * article: the post, null for a share row outside any article (media viewer, immersive feed), where the button shows
-       * when the row has media and a post. the button goes right after share, before other scripts' buttons
+       * when the row has media and a post. the button goes after share and the copy embed button, before other scripts' buttons
        * (shared order: xtweaks docs/x-ui-rules.md), or at the end of the bar when it has no share
        */
       function process(article, bar = actionBar(article), share = null) {
@@ -1478,7 +1477,8 @@
           btn = createButton();
           bar.dataset.xtSave = '';
           share ||= bar.querySelector(SHARE_SELECTOR);
-          const slot = share && [...bar.children].find((c) => c.contains(share));
+          let slot = share && [...bar.children].find((c) => c.contains(share));
+          while (slot?.nextElementSibling?.matches('.xt-embed-btn, .xembed-btn')) slot = slot.nextElementSibling;
           if (slot) slot.after(btn);
           else bar.append(btn);
         }
@@ -6396,7 +6396,7 @@
               } // end of get_share_button()
               
               function insert_after_share() {
-                  // shared order of the author's scripts: share, download (xsave), copy embed link (xembed), open image (this)
+                  // shared order of the author's scripts: share, copy embed link (xembed), download (xsave), open image (this)
                   var share = get_share_button(),
                       slot = share && [ ... action_list.children ].find( ( child ) => child.contains( share ) );
                   
