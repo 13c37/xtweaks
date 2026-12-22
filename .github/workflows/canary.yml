@@ -8,8 +8,6 @@ on:
   schedule:
     - cron: '43 6 * * 1'
   workflow_dispatch:
-  push:
-    branches: [test/x-canary]
 
 permissions: {}
 
