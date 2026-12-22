@@ -25,6 +25,7 @@ one look and one behaviour for the settings window of every script (xtweaks, xem
 ## behaviour
 
 - **changes save as they are made.** the panel is mostly switches, and a switch is expected to act at once; mixing switches with a save button leaves people unsure what has applied (nn/g toggle-switch guidelines; primer: one saving pattern per form). text fields save as you type. x's own settings work the same way.
+- **opening reads the stored settings again.** another tab may have saved since the page loaded; without it the next change here would write the old values back. the values also take effect as if they had been changed here. two panels open at the same time stay last write wins.
 - a change that needs a reload says so once, in a toast when the panel closes ("reload x to apply").
 - **reset asks twice**: it applies at once, so the first click turns it into `click again to reset` for 3 seconds.
 - esc, the close button and a click on the mask close it; nothing is lost, everything is saved already.

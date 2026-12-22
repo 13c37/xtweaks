@@ -370,6 +370,26 @@ async def modules(p):
     check('M7 with the standalone xembed: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+    # another tab saves while this one is open: change the storage behind the script's back
+    b, pg, st = await setup(p, 'new')
+    await ev(pg, """() => {
+        localStorage.setItem('gm:embed', JSON.stringify({ domain: 'fixupx.com', photo: false }));
+        localStorage.setItem('gm:modules', JSON.stringify({ volume: false })); }""")
+    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+    got = await ev(pg, "() => ['embed.domain', 'embed.photo', 'volume'].map((k) => { const i = document.querySelector(`[data-key='${k}']`); return i.type === 'checkbox' ? i.checked : i.value; })")
+    check('M8 saved in another tab: the panel opens with those values', got == ['fixupx.com', False, False], got)
+    await pg.click('[data-key="embed.ctrlC"]'); await pg.wait_for_timeout(100)
+    stored = await ev(pg, "() => ['embed', 'modules'].map((k) => JSON.parse(localStorage.getItem('gm:' + k)))")
+    check('M9 saved in another tab: a change here keeps them', [stored[0]['domain'], stored[0]['photo'], stored[1]['volume']] == ['fixupx.com', False, False], stored)
+    await pg.click('.xt-overlay .xt-x'); await pg.wait_for_timeout(100)
+    check('M10 saved in another tab: a tweak switched off there asks for a reload here', await toast(pg) == 'Reload x to switch tweaks on or off', await toast(pg))
+    await share(pg, 'new', '#t1001')
+    await pg.click('[role=menuitem][data-xt-embed]'); await pg.wait_for_timeout(150)
+    got = await clip(pg)
+    check('M11 saved in another tab: copied links use the new domain', 'fixupx.com/nasa/status/1001' in str(got), got)
+    check('M12 saved in another tab: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
 async def main():
     async with async_playwright() as p:
         await layout_checks(p, 'new')
