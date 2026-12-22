@@ -1,4 +1,4 @@
-**four tweaks for x (twitter) in one script, each with its own switch.** works on the new x layout (x-web) and the old one.
+**five tweaks for x (twitter) in one script, each with its own switch.** works on the new x layout (x-web) and the old one.
 
 <img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo.webp" width="1152" alt="demo: drag through the photos, open them in original size, step through the post with j and k, switch the size with s, scroll through the whole post, copy a link that embeds, download every photo at once">
 
@@ -22,6 +22,12 @@
 ### wheel on volume
 - **scroll** over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step
 - anywhere else the wheel scrolls as usual
+
+### filter
+- hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick (plain or `/regex/`)
+- every filter is **off** until you switch it on. only your screen changes: no blocking, no muting, no requests
+- hidden posts disappear or leave one line with the reason and a **show** button
+- suggestions and ai / paid labels work on the new layout only
 
 <img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/settings.webp" alt="the xtweaks settings panel" width="300">
 

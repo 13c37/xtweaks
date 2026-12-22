@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>x (old layout)</title>
+<style>
+body{margin:0;font:15px Arial,sans-serif;background:#000;color:#fff} main{width:600px} #list{position:relative}
+[data-testid=cellInnerDiv]{position:absolute;width:100%} article{padding:12px;border-bottom:1px solid #333;min-height:90px}
+</style></head>
+<body><div id="react-root"><nav><a href="/me" data-testid="AppTabBar_Profile_Link">Profile</a></nav><main><div id="list"></div></main></div>
+<script>/*list.js*/</script>
+<script>
+// old react native client, modelled on public source code (not checked live): posts arrive as graphql json over xhr, rows
+// are [data-testid=cellInnerDiv], a repost shows the original post with the reposter linked above it, an ad sits in a
+// placementTracking wrapper, and an empty row measures 0 without a gap.
+const link = (href, text) => `<a href="${href}">${text}</a>`;
+function create({ key, tweet, ad }) {
+  const cell = document.createElement('div');
+  cell.dataset.testid = 'cellInnerDiv';
+  const original = tweet.legacy.retweeted_status_result?.result;
+  const s = original || tweet;
+  const who = (t) => t.core?.user_results.result.legacy.screen_name;
+  const social = original ? link(`/${who(tweet)}`, `<span data-testid="socialContext">${who(tweet)} reposted</span>`)
+    : tweet.pinned ? '<div data-testid="socialContext">Pinned</div>' : '';
+  const post = `<article data-testid="tweet" tabindex="0" id="t${tweet.rest_id}">${social}${link(`/${who(s)}`, '@' + who(s))}
+    <a href="/${who(s)}/status/${s.rest_id}"><time>1h</time></a><p></p>
+    <div data-testid="placementTracking"><i>video</i></div>${link(`/${who(s)}/status/${s.rest_id}/analytics`, 'views')}</article>`;
+  cell.innerHTML = `<div>${ad ? `<div data-testid="placementTracking">${post}</div>` : post}</div>`;
+  cell.querySelector('p').textContent = s.legacy.full_text;
+  return cell;
+}
+const load = (path, cursor) => new Promise((resolve) => {
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', `https://x.com/i/api/graphql/abc123/Timeline?path=${encodeURIComponent(path)}&cursor=${cursor}`);
+  xhr.onreadystatechange = () => {
+    if (xhr.readyState !== 4) return;
+    resolve(JSON.parse(xhr.responseText).data.timeline.instructions[0].entries.map((e) => ({ key: e.entryId, tweet: e.content.itemContent.tweet_results.result, ad: !!e.content.itemContent.promotedMetadata })));
+  };
+  xhr.send();
+});
+let list;
+window.__go = async (path) => {
+  if (path !== location.pathname) history.pushState({}, '', path);
+  list?.end();
+  scrollTo(0, 0);
+  let at = 0;
+  const more = () => load(path, at++);
+  list = makeList({ box: document.getElementById('list'), create, more, keepsEmpty: true });
+  list.add(await more());
+};
+window.__go(location.pathname);
+</script></body></html>

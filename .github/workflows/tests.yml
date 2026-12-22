@@ -11,9 +11,23 @@ permissions:
   contents: read
 
 jobs:
-  suite:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # the committed script is what users install: it must be exactly what src/ builds
+      - run: node build.js --check
+      - run: node --check xtweaks.user.js
+
+  # one job per module: the suites don't depend on each other
+  modules:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [embed, save, viewer, volume, filter, nav]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -23,14 +37,21 @@ jobs:
           cache-dependency-path: tests/requirements.txt
       - run: pip install -r tests/requirements.txt
       - run: python -m playwright install --with-deps chromium
-      # the committed script is what users install: it must be exactly what src/ builds
-      - run: node build.js --check
-      - run: node --check xtweaks.user.js
-      - run: python tests/embed/suite.py
-      - run: python tests/save/suite.py
-      - run: python tests/viewer/suite.py
-      - run: python tests/volume/suite.py
-      - run: python tests/nav/suite.py
+      - run: python "tests/$MODULE/suite.py"
+        env:
+          MODULE: ${{ matrix.module }}
+
+  # the check the "protect main" ruleset requires: green only when all of them are
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [build, modules]
+    if: always()
+    steps:
+      - run: test "$BUILD" = success && test "$MODULES" = success
+        env:
+          BUILD: ${{ needs.build.result }}
+          MODULES: ${{ needs.modules.result }}
 
   actionlint:
     runs-on: ubuntu-latest

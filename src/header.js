@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.3.20
-// @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume · old and new layout
+// @version      0.4.0
+// @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xtweaks
