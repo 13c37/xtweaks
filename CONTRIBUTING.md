@@ -67,8 +67,9 @@ published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). 
 
 `docs/demo.webp` (photo carousel, photo viewer, embed link, download button) and `docs/settings.webp` are real captures from a normal browser on x's new layout, dark theme. the demos of xsave, twOpenOriginalImage and xembed are cut from the same take as this one, so the set reads as one.
 
-- real captures only, no mock pages. step captions, key caps, click markers and zooms on top are fine; the footage plays at normal speed, waiting is cut. artwork in the demo is credited under it.
-- animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). record at 1440p and 60 fps, export at 30 fps, keep each file under 5 mb.
+- the look is that of [13c37.dev/projects](https://13c37.dev/projects/): dark frame, the steps with their keys in a bar below the picture, or beside it when the demo is one tall post. nothing covers the footage except click markers. stills (xshadow, streamtweaks) get the same frame.
+- real captures only, no mock pages. zooms are fine; the footage plays at normal speed, waiting is cut. artwork in the demo is credited under it.
+- animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). record at 1440p and 60 fps, export at 30 fps, keep each file under 5 mb. show it at twice the pixels it is drawn with where the size allows, so text stays sharp on scaled screens.
 - re-capture when the visible ui of a script changes.
 
 ### x's two layouts
