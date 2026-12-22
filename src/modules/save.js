@@ -1,6 +1,6 @@
 // ── save: a download button on every post with media ───────────────────────
 // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-// in sync with xsave 1.8.5
+// in sync with xsave 1.8.6
 defineModule((() => {
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
   /** the file name parts, as buttons under the file name field */
@@ -31,11 +31,11 @@ defineModule((() => {
         ['gifFps', 'gif frame rate', [['auto', 'auto (fits the clip)'], [10, '10 fps (smaller)'], [15, '15 fps'], [25, '25 fps (smoother)']]],
       ]],
     ],
-    // empty text falls back to the default, numbers (frame rates) are stored as numbers
+    // empty text falls back to the default, frame rates are stored as numbers
     clean(key, value) {
       if (typeof value !== 'string') return value;
       value = value.trim();
-      return value === '' ? DEFAULTS[key] : /^\d+$/.test(value) ? Number(value) : value;
+      return value === '' ? DEFAULTS[key] : key === 'gifFps' && /^\d+$/.test(value) ? Number(value) : value;
     },
     // live example of the file name, and one button per part that adds it where the cursor is
     helper(key, input) {
@@ -63,7 +63,7 @@ defineModule((() => {
     const date = new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString().slice(0, 10);
     const filename = url ? new URL(url).pathname.split('/').pop().replace(/\.\w+$/, '') : '';
     const tokens = { user, id, n, date, type, filename };
-    return template
+    return String(template) // older versions stored a name of digits as a number
       .replace(/\{(\w+)\}/g, (m, key) => tokens[key] ?? m)
       .split(/[/\\]/)
       .map((part) => part.replace(/[:*?"<>|\x00-\x1f]/g, '_').trim())

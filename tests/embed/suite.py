@@ -213,14 +213,15 @@ async def rules(p):
     check('R3 profile: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
-    b, pg, st = await setup(p, 'new', query=cfg(button=True) + '&xsave=1')
-    got = await ev(pg, """() => [...document.querySelectorAll('[role=group]')].map((g) => {
-        const b = g.querySelector('.xt-embed-btn');
-        return !!b && b.previousElementSibling?.matches('.xt-save-btn') && b.previousElementSibling.previousElementSibling.contains(g.querySelector('[data-engagement-action=share]'));
-    })""")
-    check('R4 button order: share, xsave download, copy embed', got and all(got), got)
-    check('R5 button order: no page errors', not st['errs'], st['errs'][:2])
-    await b.close()
+    for tag, other in (('R4', 'xt-save-btn'), ('R4b', 'xsave-btn')):
+        b, pg, st = await setup(p, 'new', query=cfg(button=True) + '&xsave=' + other)
+        got = await ev(pg, """(other) => [...document.querySelectorAll('[role=group]')].map((g) => {
+            const b = g.querySelector('.xt-embed-btn');
+            return !!b && b.previousElementSibling?.matches('.' + other) && b.previousElementSibling.previousElementSibling.contains(g.querySelector('[data-engagement-action=share]'));
+        })""", other)
+        check(f'{tag} button order: share, download (.{other}), copy embed', got and all(got), got)
+        check(f'{tag} button order: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
 
     b, pg, st = await setup(p, 'new', query=cfg(button=True) + '&bare=1')
     await share(pg, 'new', '#bare')
