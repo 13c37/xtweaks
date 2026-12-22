@@ -1,25 +1,39 @@
 # xtweaks
 
+four tweaks for x (twitter) in one userscript. each has its own switch. works on the new x layout (x-web) and the old one.
+
 [![greasy fork version](https://img.shields.io/greasyfork/v/610378?label=greasy%20fork)](https://greasyfork.org/en/scripts/610378-xtweaks)
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610378?label=installs)](https://greasyfork.org/en/scripts/610378-xtweaks)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-small tweaks for x (twitter) in one userscript, each with its own switch in one settings panel. works on the new x layout (x-web) and the old one.
+<img src="docs/demo.webp" width="1152" alt="demo: drag through the photos, open them in original size, step through the post with j and k, switch the size with s, scroll through the whole post, copy a link that embeds, download every photo at once">
 
-![demo: drag through the photos, open them in original size, step through the post with j and k, fit to width, copy a link that embeds, download every photo at once](docs/demo.webp)
+<img src="docs/settings.webp" align="right" width="300" alt="the xtweaks settings panel">
 
-<sub>demo artwork: [@hex_termina](https://x.com/hex_termina).</sub>
+| key | in the photo viewer |
+|---|---|
+| <kbd>j</kbd> <kbd>k</kbd> | next, previous photo |
+| <kbd>s</kbd> | size, e.g. fit to width |
+| <kbd>d</kbd> <kbd>z</kbd> <kbd>c</kbd> | download, zip, copy as png |
+| <kbd>b</kbd> | background |
+| <kbd>esc</kbd> | close |
 
-<img src="docs/settings.webp" alt="the xtweaks settings panel" width="300">
-
-| tweak | what it does | also as a single script |
-|---|---|---|
-| **embed links** | x's **copy link** copies `https://vxtwitter.com/user/status/123` instead of `https://x.com/user/status/123?s=46&t=…`, so the post shows up in discord, telegram and co. any domain (vxtwitter.com, fixupx.com, o.fixupx.com, custom), ctrl + c on a focused post, photo viewer links, optional copy button | [xembed](https://github.com/13c37/xembed) |
-| **download button** | one download button per post with media and in the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` (or the original `.mp4`), media of quoted posts, your own file name template with subfolders | [xsave](https://github.com/13c37/xsave) |
-| **photo viewer** | click a photo to see all photos of the post in original size, one below the other: <kbd>j</kbd> / <kbd>k</kbd> to step through, download one or all, zip, copy as png. drag photo carousels with the mouse | [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
-| **wheel on volume** | scroll over a video's volume button or slider to turn it up or down, like on youtube; anywhere else the wheel scrolls as usual | volume step per scroll: 1–5 or 10 % (5 %) |
+every tweak has a switch and its own settings: **scripts** in x's left nav, right above more.
 
 want only one tweak? the single scripts stay maintained.
+
+<sub>demo artwork: [@hex_termina](https://x.com/hex_termina)</sub>
+
+<br clear="both">
+
+## the four tweaks
+
+| tweak | what it does |
+|---|---|
+| **photo viewer** | click a photo: every photo of the post in original size, one below the other. photo carousels can be dragged with the mouse. <br>single script: [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
+| **download button** | one click in the post or the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` or the original `.mp4`. quoted posts included, file names by your own template. <br>single script: [xsave](https://github.com/13c37/xsave) |
+| **embed links** | share, then **copy embed link**, or <kbd>ctrl</kbd> <kbd>c</kbd> on a focused post: copies a `vxtwitter.com` link, so the post shows up in discord, telegram and co. other domains: fixupx.com, o.fixupx.com or your own. <br>single script: [xembed](https://github.com/13c37/xembed) |
+| **wheel on volume** | scroll over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step. anywhere else the wheel scrolls as usual. |
 
 ## install
 
