@@ -22,6 +22,8 @@ def check(name, ok, info=''):
 
 def fx(user, id, extra='', domain='vxtwitter.com'): return f'https://{domain}/{user}/status/{id}{extra}'
 
+def gif(id): return f'https://gifconvert.vxtwitter.com/tweet_video/{id}.avif?name=orig'
+
 # runs before the userscript, at document start: stand-ins for the userscript manager and the clipboard
 SHIMS = r"""(() => {
   const Q = new URLSearchParams(location.search);
@@ -283,6 +285,43 @@ async def domains(p):
         check(tag, got == [['gm', fx('nasa', '1001', domain=domain)]], got)
         await b.close()
 
+async def gifs(p):
+    for layout in ('new', 'old'):
+        T = 'G' if layout == 'new' else 'GO'
+        b, pg, st = await setup(p, layout, query='?gif=1')
+        stars = """() => [...document.querySelectorAll('.xt-embed-gif')].map((b) => {
+            const badge = b.previousElementSibling, r = b.getBoundingClientRect(), g = badge.getBoundingClientRect();
+            return [b.closest('.player').id, b.title, badge.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(r.top - g.top), r.left > g.right - 1, getComputedStyle(b).backgroundColor === getComputedStyle(badge).backgroundColor];
+        })"""
+        got = await ev(pg, stars)
+        want = [[i, 'Copy GIF link', 'GIF', 24, 24, 0, True, True] for i in ('g1', 'g2')]
+        check(f"{T}1 star: right after the badge of every gif, also in a quote, none on a video, x's badge size and colour", got == want, got)
+        await pg.click('#g1 .xt-embed-gif'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        state = await ev(pg, "() => [document.querySelector('#g1 .xt-embed-gif').dataset.state, window.__nav]")
+        check(f'{T}2 star: copies the gif link, shows done, the click never reaches the post', got == [['gm', gif('HaPJ_SLX-A1')]] and state == ['done', 0], (got, state))
+        check(f'{T}3 star: toast', await toast(pg) == 'Copied GIF link', await toast(pg))
+        await pg.click('#g2 .xt-embed-gif'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        check(f'{T}4 star: a quoted gif copies its own link; read from the poster while the video has no address', got == [['gm', gif('HaQuoted_2')]], got)
+        await ev(pg, "() => { const v = document.querySelector('#g1 video'); v.setAttribute('src', 'https://video.twimg.com/tweet_video/Reused3.mp4'); v.poster = 'https://pbs.twimg.com/tweet_video_thumb/Reused3?format=jpg'; }")
+        await pg.click('#g1 .xt-embed-gif'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        check(f'{T}5 star: x reuses the player for another gif: the new link', got == [['gm', gif('Reused3')]], got)
+        await ev(pg, "() => { const g = document.querySelector('#g1 .badge'); const n = g.cloneNode(true); g.remove(); document.querySelector('#g1 .row').append(n); }"); await pg.wait_for_timeout(100)
+        got = [x[:3] for x in await ev(pg, stars) if x[0] == 'g1']
+        check(f'{T}6 star: x redraws the badge: still one star, after it', got == [['g1', 'Copy GIF link', 'GIF']], got)
+        await ev(pg, "() => { const v = document.querySelector('#g1 video'); v.setAttribute('src', 'blob:x'); v.poster = ''; document.querySelector('#g1 .row').append('') }"); await pg.wait_for_timeout(100)
+        got = [x[0] for x in await ev(pg, stars)]
+        check(f'{T}7 star: gone when the player shows no gif any more', got == ['g2'], got)
+        check(f'{T}8 star: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
+        b, pg, st = await setup(p, layout, query=cfg(gif=False) + '&gif=1')
+        got = await ev(pg, stars)
+        check(f'{T}9 star switched off: none', got == [], got)
+        await b.close()
+
 # ── settings ─────────────────────────────────────────────────────────────────
 async def settings(p):
     b, pg, st = await setup(p, 'new')
@@ -296,7 +335,7 @@ async def settings(p):
     names = await ev(pg, '() => window.__menu.map((m) => m.name)')
     check('S1 settings: one menu command, "settings"', names == ['settings'], names)
     got = await open_panel()
-    defaults = {'domain': 'vxtwitter.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'ctrlC': True, 'toast': True}
+    defaults = {'domain': 'vxtwitter.com', 'custom': '', 'photo': True, 'shareMenu': True, 'button': False, 'gif': True, 'ctrlC': True, 'toast': True}
     check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
     check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xt-panel').getBoundingClientRect(), h = document.querySelector('.xt-panel header').getBoundingClientRect();
@@ -413,7 +452,7 @@ async def main():
     async with async_playwright() as p:
         await layout_checks(p, 'new')
         await layout_checks(p, 'old')
-        for part in (viewer, rules, domains, settings, modules, second_copy):
+        for part in (viewer, rules, domains, gifs, settings, modules, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

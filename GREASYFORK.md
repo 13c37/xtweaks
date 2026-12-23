@@ -17,6 +17,7 @@
 ### embed links
 - **share, copy embed link**: copies a vxtwitter.com link, so the post shows up in discord, telegram and co
 - **ctrl + c** on a focused post does the same
+- **star on gifs**: copies the bare gif instead of the post, ready for discord's gif favourites
 - other domains: fixupx.com, o.fixupx.com or your own
 
 ### wheel on volume
