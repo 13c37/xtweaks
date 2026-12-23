@@ -153,6 +153,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.4.4
+
+- photo viewer: a photo whose post can't be read from the page opens right away: the script no longer asks x's embed service first, which has refused every request since 18 dec 2026 (twOpenOriginalImage 0.1.68)
+
 ### 0.4.3
 
 - save: posts the script did not catch while the page loaded are no longer looked up through x's embed service: it only answers x's own embeds since december 2026. they come from the data x already has on the page (xsave 1.8.10)
