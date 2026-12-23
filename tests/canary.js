@@ -3,8 +3,8 @@
 // exit 0: all fine, 1: something changed, 2: nothing changed, but a site refused some of the requests
 //
 // what to look for comes from the built script itself (colour tokens, embed domains, sync markers),
-// so there is no second list to keep up to date. x's embed api is left out: it refuses every post since
-// december 2026 and is only a last resort in the scripts.
+// so there is no second list to keep up to date. x's embed api is left out: since december 2026
+// it answers x's own embed widget only, and just the viewer still has it as a last resort.
 'use strict';
 const fs = require('fs');
 const path = require('path');

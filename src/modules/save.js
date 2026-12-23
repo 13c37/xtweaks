@@ -1,6 +1,6 @@
 // ── save: a download button on every post with media ───────────────────────
 // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-// in sync with xsave 1.8.9
+// in sync with xsave 1.8.10
 defineModule((() => {
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
   /** the file name parts, as buttons under the file name field */
@@ -552,32 +552,14 @@ defineModule((() => {
       return [];
     }
 
-    /** fills in a post the graphql capture missed (rendered before the hook, other endpoints): x's relay store on the page
-     * first, then x's public embed api (answers 403 since 2026-12, kept in case it comes back) */
-    async function resolve(id, el) {
+    /** fills in a post the graphql capture missed (rendered before the hook, other endpoints) from x's relay store on the page.
+     * x's public embed api is no option: since 2026-12-18 it answers x's own embed widget only (xsave's docs/how-it-works.md) */
+    function resolve(id, user, el) {
       const list = fromRelay(el, id);
       const found = list.map(toItem).filter(Boolean);
-      if (found.length) {
-        addKeys(id, list);
-        media.set(id, { user: '', items: found });
-        return;
-      }
-      const add = (t) => {
-        addKeys(t.id_str, t?.mediaDetails || []);
-        const items = (t?.mediaDetails || []).map(toItem).filter(Boolean);
-        if (items.length) media.set(t.id_str, { user: t.user?.screen_name, items });
-        if (t?.quoted_tweet?.id_str) {
-          quotes.set(t.id_str, t.quoted_tweet.id_str);
-          add(t.quoted_tweet);
-        }
-      };
-      try {
-        const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
-        const res = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${token}`);
-        if (res.ok) add(await res.json());
-      } catch (err) {
-        console.warn(LOG, 'save: embed api lookup failed', err);
-      }
+      if (!found.length) return;
+      addKeys(id, list);
+      media.set(id, { user, items: found });
     }
 
     /** last resort: original-size versions of the photos shown in the post */
@@ -602,7 +584,7 @@ defineModule((() => {
       try {
         let jobs = collectJobs(article, tweetIds(article, scope));
         if (!jobs.length) {
-          for (const id of tweetIds(article, scope).keys()) if (!media.has(id)) await resolve(id, article || scope);
+          for (const [id, user] of tweetIds(article, scope)) if (!media.has(id)) resolve(id, user, article || scope);
           jobs = collectJobs(article, tweetIds(article, scope));
         }
         if (!jobs.length) jobs = domPhotos(article);

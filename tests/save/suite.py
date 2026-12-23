@@ -1,7 +1,7 @@
 """Release checks for the save module of xtweaks (download button), ported from the standalone xsave.
 
 Runs the userscript in headless Chromium on simulated x.com pages for the old layout (fixture.html) and the
-x-web layout (fixture_new.html). x's graphql responses, the embed api, photos and videos are served locally;
+x-web layout (fixture_new.html). x's graphql responses, photos and videos are served locally;
 the userscript manager's GM_* functions are stand-ins that record what the script asks for. Build first: node build.js
 
     pip install -r tests/requirements.txt && python -m playwright install chromium
@@ -44,7 +44,8 @@ post('gifs', 'gifs', [gif('gif1')])
 post('alice', 'alice', [photo('al1'), photo('al2')], quote=post('bob', 'bob', [video('bob1')], layouts=()))
 post('text', 'text', [])
 post('late', 'late', [photo('late1')], source='late', late=True)
-post('emb', 'emb', [photo('emb1')], source='embed')
+post('emb', 'emb', [photo('emb1')], source='none')
+EMB = {**P['emb'], 'media': [photo('emb1'), photo('emb2')]}  # what x's relay store has: one more photo than the page shows
 post('dom', 'dom', [photo('dom1')], source='none')
 post('gone', 'gone', [video('gone1')], source='none')
 post('ssr', 'ssr', [photo('ssr1'), photo('ssr2')], layouts=('new',), source='ssr')
@@ -110,9 +111,6 @@ def posts_json():
     return [{**{k: p[k] for k in keep}, 'layouts': p['layouts'], 'late': p.get('late', False), 'nested': p.get('nested', False),
              'quote': {k: p['quote'][k] for k in keep} if p.get('quote') else None} for p in P.values() if p['layouts']]
 
-def embed_result(p):
-    return {'id_str': p['id'], 'user': {'screen_name': p['user']}, 'mediaDetails': [media_item(photo('emb1')), media_item(photo('emb2'))]}
-
 # ── harness ──────────────────────────────────────────────────────────────────
 # runs before the userscript, at document start: stand-ins for the userscript manager
 SHIMS = r"""(() => {
@@ -169,12 +167,8 @@ async def setup(p, layout='old', query='', copies=1):
         if 'broken' in u: return await r.fulfill(status=404, body='', headers=CORS)
         await r.fulfill(body=CLIP if '/tweet_video/' in u else b'mp4', content_type='video/mp4', headers=CORS)
     async def syn(r):
-        q = urllib.parse.parse_qs(urllib.parse.urlparse(r.request.url).query)
-        tid = q.get('id', [''])[0]
-        st['syn'].append((tid, q.get('token', [''])[0]))
-        if tid == P['emb']['id']:
-            return await r.fulfill(json=embed_result(P['emb']), headers=CORS)
-        await r.fulfill(status=404, body='', headers=CORS)
+        st['syn'].append(r.request.url)
+        await r.fulfill(status=403, json={'error': 'Forbidden.'})
     await ctx.route('https://x.com/**', x)
     await ctx.route('https://pbs.twimg.com/**', pbs)
     await ctx.route('https://video.twimg.com/**', vid)
@@ -295,14 +289,10 @@ async def old_layout(p):
         return [!!b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]'), b.nextElementSibling?.className, getComputedStyle(b.querySelector('svg')).width]; }}""")
     check('A16 old layout: button goes right after share, before another script\'s button, and copies share\'s icon', order == [True, 'foreign', '20px'], order)
 
-    await click(pg, 'emb'); state = await settle(pg, 'emb')
-    got = await downloads(pg)
-    syn = [s for s in st['syn'] if s[0] == P['emb']['id']]
-    check('A11 old layout: missed post is looked up through the embed api',
-          state == 'done' and len(syn) == 1 and syn[0][1] and got == [dl(orig('emb1'), name('emb', 1, 'jpg')), dl(orig('emb2'), name('emb', 2, 'jpg'))], (state, syn, got))
     await click(pg, 'dom'); state = await settle(pg, 'dom')
     got = await downloads(pg)
-    check('A12 old layout: embed api miss falls back to the photos shown in the post', state == 'done' and got == [dl(orig('dom1'), name('dom', 1, 'jpg'))], (state, got))
+    check('A12 old layout: a missed post falls back to the photos shown in the post, without asking x\'s embed api',
+          state == 'done' and got == [dl(orig('dom1'), name('dom', 1, 'jpg'))] and not st['syn'], (state, got, st['syn']))
     await click(pg, 'gone'); state = await settle(pg, 'gone'); title = await btn(pg, 'gone', 'title')
     check('A13 old layout: nothing to download shows fail', state == 'fail' and title == 'Download failed' and await downloads(pg) == [], (state, title))
     await pg.wait_for_timeout(3300)
@@ -366,6 +356,18 @@ async def viewer_settle(pg, t=8000):
     except PlaywrightTimeoutError:
         pass
 
+async def in_relay(pg, p, sel):
+    """x-web keeps every loaded post in its relay store: normalized records, reached through react's fiber from what it rendered"""
+    await ev(pg, """(p) => {
+        const recs = new Map(); let n = 0;
+        const put = (rec) => { const id = 'r' + n++; recs.set(id, rec); return id; };
+        const media = p.media.map((m) => put({ ...m, video_info: m.video_info ? { __ref: put({ variants: { __refs: m.video_info.variants.map(put) } }) } : null }));
+        recs.set(btoa('Tweet:' + p.id), { media_entities2: { __refs: media } });
+        const env = { getStore: () => ({ getSource: () => ({ get: (id) => recs.get(id) }) }) };
+        const fiber = { memoizedProps: null, return: { memoizedProps: { value: env } } };
+        for (let el = document.querySelector(p.sel); el; el = el.parentElement) el.__reactFiber$test = fiber;
+    }""", {'id': p['id'], 'media': [media_item(m) for m in p['media']], 'sel': sel})
+
 async def viewer(p):
     b, pg, st = await setup(p, 'new')
     before = len(await buttons(pg))
@@ -386,9 +388,10 @@ async def viewer(p):
     got = [d['name'] for d in await downloads(pg)]
     check("V5 media viewer: downloads the post in the url", got == [name('spacex', n, e) for n, e in ((1, 'jpg'), (2, 'jpg'), (3, 'png'), (4, 'jpg'))], got)
     await ev(pg, f"() => window.__openViewer('{P['emb']['id']}', 'photo')"); await pg.wait_for_timeout(300)
+    await in_relay(pg, EMB, VIEWER)
     await pg.click(VIEWER); await viewer_settle(pg)
     got = await downloads(pg)
-    check('V6 media viewer: a post opened without captured media is looked up through the embed api',
+    check('V6 media viewer: a post opened without captured media is read from x\'s relay store',
           got == [dl(orig('emb1'), name('emb', 1, 'jpg')), dl(orig('emb2'), name('emb', 2, 'jpg'))], got)
     await ev(pg, 'window.__closeViewer()'); await pg.wait_for_timeout(300)
     check('V7 media viewer: closing leaves the timeline buttons as they were', len(await buttons(pg)) == before and await viewer_btn(pg) is None)
@@ -436,9 +439,10 @@ async def immersive(p):
     check("I3 immersive feed: an item downloads its own post, found from its media while the url still names another",
           got == [name('spacex', n, e) for n, e in ((1, 'jpg'), (2, 'jpg'), (3, 'png'), (4, 'jpg'))], got)
     await ev(pg, 'window.__scrollImmersive(2)'); await pg.wait_for_timeout(300)
+    await in_relay(pg, EMB, f'{IMM}[data-post="{EMB["id"]}"] .xt-save-btn')
     await pg.click(f'{IMM} >> nth=2 >> .xt-save-btn'); await imm_settle(pg, 2)
     got = await downloads(pg)
-    check('I4 immersive feed: an item without captured media takes the post in the url and the embed api',
+    check('I4 immersive feed: an item without captured media takes the post in the url from x\'s relay store',
           got == [dl(orig('emb1'), name('emb', 1, 'jpg')), dl(orig('emb2'), name('emb', 2, 'jpg'))], got)
     await ev(pg, 'window.__closeImmersive()')
     await ev(pg, 'window.__profileShare()'); await pg.wait_for_timeout(300)
@@ -634,20 +638,11 @@ async def second_copy(p):
 
 async def relay(p):
     b, pg, st = await setup(p, 'new')
-    # x-web keeps every loaded post in its relay store: normalized records, reached through react's fiber from what it rendered
-    await ev(pg, """(p) => {
-        const recs = new Map(); let n = 0;
-        const put = (rec) => { const id = 'r' + n++; recs.set(id, rec); return id; };
-        const media = p.media.map((m) => put({ ...m, video_info: m.video_info ? { __ref: put({ variants: { __refs: m.video_info.variants.map(put) } }) } : null }));
-        recs.set(btoa('Tweet:' + p.id), { media_entities2: { __refs: media } });
-        const env = { getStore: () => ({ getSource: () => ({ get: (id) => recs.get(id) }) }) };
-        document.getElementById('t' + p.id).__reactFiber$test = { memoizedProps: null, return: { memoizedProps: { value: env } } };
-    }""", {'id': P['gone']['id'], 'media': [media_item(m) for m in P['gone']['media']]})
+    await in_relay(pg, P['gone'], f"#t{P['gone']['id']}")
     await click(pg, 'gone'); state = await settle(pg, 'gone')
     got = await downloads(pg)
-    syn = [s for s in st['syn'] if s[0] == P['gone']['id']]
     check('R1 new layout: a post the capture missed takes its video from x\'s relay store, without the embed api',
-          state == 'done' and got == [dl(best_video('gone1'), name('gone', 1, 'mp4'))] and not syn, (state, got, syn))
+          state == 'done' and got == [dl(best_video('gone1'), name('gone', 1, 'mp4'))] and not st['syn'], (state, got, st['syn']))
     # a change inside one post rescans that post only, not the whole timeline
     seen = await ev(pg, """async () => {
         const hit = new Set(), qsa = Element.prototype.querySelectorAll, arts = [...document.querySelectorAll('article')];
