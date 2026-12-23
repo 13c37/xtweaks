@@ -3,7 +3,7 @@
 // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
 // viewer() below is that script's code, unchanged except for its guard message. only the settings
 // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-// in sync with twOpenOriginalImage 0.1.67
+// in sync with twOpenOriginalImage 0.1.68
 //
 // The MIT License (MIT)
 // 
@@ -947,8 +947,8 @@ function get_photo_urls_from_new_x_client( img ) {
 
 
 function get_photo_urls_from_relay_store( element, tweet_id ) {
-    // [2026-12] x's media grid (a profile's media tab) gives each tile only the post's first photo, and the embed service
-    // answers 403. the whole post is in x's relay store on the page: the store hangs on a react provider far above the tile,
+    // [2026-12] x's media grid (a profile's media tab) gives each tile only the post's first photo.
+    // the whole post is in x's relay store on the page: the store hangs on a react provider far above the tile,
     // a post is the record btoa( 'Tweet:' + id ), its photos are the records in media_entities2.
     try {
         const
@@ -1026,57 +1026,6 @@ function get_author_on_new_x_client( tweet ) {
         username : username,
     };
 } // end of get_author_on_new_x_client()
-
-
-const syndication_photo_urls_cache = new Map(); // tweet id → Promise of photo urls: one request per post
-
-
-function get_photo_urls_from_syndication( tweet_element ) {
-    // Fallback when the React data is not reachable (e.g. strict script isolation): public embed endpoint, no login needed.
-    const
-        tweet_link = get_tweet_link_on_react_twitter( tweet_element ),
-        tweet_id = tweet_link ? get_tweet_id_from_tweet_url( tweet_link.href ) : null; // no own link: don't guess from the page url
-
-    if ( ( ! tweet_id ) || ( typeof GM_xmlhttpRequest != 'function' ) ) {
-        return Promise.resolve( [] );
-    }
-    return get_photo_urls_by_tweet_id( tweet_id );
-} // end of get_photo_urls_from_syndication()
-
-
-function get_photo_urls_by_tweet_id( tweet_id ) {
-    if ( ( ! tweet_id ) || ( typeof GM_xmlhttpRequest != 'function' ) ) {
-        return Promise.resolve( [] );
-    }
-    if ( ! syndication_photo_urls_cache.has( tweet_id ) ) {
-        syndication_photo_urls_cache.set( tweet_id, fetch_photo_urls_from_syndication( tweet_id ) );
-    }
-    return syndication_photo_urls_cache.get( tweet_id );
-} // end of get_photo_urls_by_tweet_id()
-
-
-function fetch_photo_urls_from_syndication( tweet_id ) {
-    return new Promise( ( resolve ) => {
-        const token = ( ( Number( tweet_id ) / 1e15 ) * Math.PI ).toString( 36 ).replace( /(0+|\.)/g, '' );
-        
-        GM_xmlhttpRequest( {
-            method : 'GET',
-            url : 'https://cdn.syndication.twimg.com/tweet-result?id=' + tweet_id + '&token=' + token,
-            timeout : 8000,
-            onload : ( response ) => {
-                try {
-                    const data = JSON.parse( response.responseText );
-                    resolve( ( data.mediaDetails || [] ).filter( ( media ) => media.type == 'photo' && media.media_url_https ).map( ( media ) => get_img_url_orig( media.media_url_https ) ) );
-                }
-                catch ( error ) {
-                    resolve( [] );
-                }
-            },
-            onerror : () => resolve( [] ),
-            ontimeout : () => resolve( [] ),
-        } );
-    } );
-} // end of fetch_photo_urls_from_syndication()
 
 
 function get_timestamp_ms_from_tweet_id( tweet_id ) {
@@ -4432,27 +4381,15 @@ function initialize( user_options ) {
                 if ( is_new_x_client() ) {
                     // each post (own / quoted) has its own media list on its photos
                     const
-                        own_img_objects = img_objects.filter( ( img_object ) => img_object.closest( 'article' ) === tweet ),
-                        levels = [ own_img_objects, img_objects.filter( ( img_object ) => img_object.closest( 'article' ) !== tweet ) ].filter( ( level ) => 0 < level.length ),
+                        levels = [ img_objects.filter( ( img_object ) => img_object.closest( 'article' ) === tweet ), img_objects.filter( ( img_object ) => img_object.closest( 'article' ) !== tweet ) ].filter( ( level ) => 0 < level.length ),
                         level_urls = levels.map( ( level ) => get_photo_urls_from_new_x_client( level[ 0 ] ) );
 
                     if ( level_urls.some( ( urls ) => 0 < urls.length ) ) {
                         add_missing_photos( [].concat( ... levels.map( ( level, index ) => merge_photo_urls( level_urls[ index ], level.map( ( img_object ) => get_img_url_orig( img_object.src ) ) ) ) ) );
                     }
-                    else if ( 4 <= own_img_objects.length ) {
-                        get_photo_urls_from_syndication( tweet ).then( add_missing_photos );
-                    }
                 }
                 else {
-                    const react_photo_urls = get_photo_urls_from_react( tweet );
-
-                    if ( 0 < react_photo_urls.length ) {
-                        add_missing_photos( react_photo_urls );
-                    }
-                    else if ( 4 <= img_objects.length ) {
-                        // only posts whose grid may be truncated trigger a request
-                        get_photo_urls_from_syndication( tweet ).then( add_missing_photos );
-                    }
+                    add_missing_photos( get_photo_urls_from_react( tweet ) );
                 }
             }
 
@@ -5504,7 +5441,7 @@ function initialize( user_options ) {
     
     function start_photo_link_fallback() {
         // safety net: a click on ".../status/ID/photo/N" that the normal path didn't handle still opens the viewer,
-        // with the photo list from the public embed service. if that has nothing, the click goes to x as before.
+        // with the photo list from x's page data, else the clicked photo. if there is neither, the click goes to x as before.
         // in direct messages the same for a photo of a shared post that has no such link (see get_dm_post_photo()).
         d.addEventListener( 'click', function ( event ) {
             if ( ( ! OPTIONS.OVERRIDE_CLICK_EVENT ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || ( event.shiftKey && event.altKey ) ) {
@@ -5549,21 +5486,16 @@ function initialize( user_options ) {
                 },
                 page_urls = get_photo_urls_from_relay_store( photo_link, match[ 2 ] );
             
-            // order: the post on the page (no request), the embed service, the photo that was clicked, x
+            // order: the post on the page, the photo that was clicked, x
             if ( 0 < page_urls.length ) {
                 show( page_urls );
-                return;
             }
-            get_photo_urls_by_tweet_id( match[ 2 ] ).then( ( img_urls ) => {
-                if ( ( img_urls.length <= 0 ) && tile_img ) {
-                    img_urls = [ get_img_url_orig( tile_img.src ) ];
-                }
-                if ( img_urls.length <= 0 ) {
-                    location.assign( photo_link.href ); // nothing to show: let x open it
-                    return;
-                }
-                show( img_urls );
-            } );
+            else if ( tile_img ) {
+                show( [ get_img_url_orig( tile_img.src ) ] );
+            }
+            else {
+                location.assign( photo_link.href ); // nothing to show: let x open it
+            }
         }, true );
         
         function open_dm_post_photo( event, dm_photo ) {
@@ -5591,13 +5523,7 @@ function initialize( user_options ) {
                     }
                 };
             
-            if ( 0 < react_urls.length ) {
-                show( react_urls );
-                return;
-            }
-            get_photo_urls_by_tweet_id( id ).then( ( img_urls ) => {
-                show( ( 0 < img_urls.length ) ? img_urls : ( 0 < shown_urls.length ) ? shown_urls : [ get_img_url_orig( img.src ) ] );
-            } );
+            show( ( 0 < react_urls.length ) ? react_urls : ( 0 < shown_urls.length ) ? shown_urls : [ get_img_url_orig( img.src ) ] );
         } // end of open_dm_post_photo()
     } // end of start_photo_link_fallback()
     

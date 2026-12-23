@@ -4,7 +4,7 @@
 //
 // what to look for comes from the built script itself (colour tokens, embed domains, sync markers),
 // so there is no second list to keep up to date. x's embed api is left out: since december 2026
-// it answers x's own embed widget only, and just the viewer still has it as a last resort.
+// it answers x's own embed widget only, and no script asks it any more.
 'use strict';
 const fs = require('fs');
 const path = require('path');
