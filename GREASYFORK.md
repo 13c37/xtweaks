@@ -32,7 +32,7 @@
 <img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/settings.webp" alt="the xtweaks settings panel" width="300">
 
 ### usage
-- settings: userscript manager menu → **settings**. switching a tweak on or off takes effect after reloading x
+- settings: **scripts** in x's more menu (or the userscript manager menu → **settings**). switching a tweak on or off takes effect after reloading x
 - the download button sits in a post's action bar
 - **click** a photo → all originals on one page · **alt + click** → one per page · **shift + click** → download it
 
