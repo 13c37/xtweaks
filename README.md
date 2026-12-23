@@ -133,13 +133,18 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **nothing happens**: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
 - **a tweak does nothing, the others work**: it may be switched off in the settings, or the single script for it is installed too and does the work (see install). a tweak that fails logs an error and leaves the others running.
 - **clicking a photo opens x's own view**: *clicking a photo opens the original* is off, or the photo viewer is switched off (the post button and <kbd>v</kbd> work either way when it's on).
-- **download button shows fail right away**: neither the page data nor the embed api had the post (deleted, protected or age-restricted posts). reload the page and retry.
+- **download button shows fail right away**: the page data had neither the post nor a photo to fall back to (deleted, protected or age-restricted posts). reload the page and retry.
 - **nothing downloads with tampermonkey**: settings → downloads (beta) → set download mode to **browser api** and make sure `jpg`, `png`, `webp`, `mp4` and `gif` are in the whitelist. the fetch fallback covers most other cases.
 - **large videos show up late with violentmonkey**: turn on settings → **use browser download api**. by default the file only appears once it has loaded completely; with the option the download starts right away and shows its progress in the browser.
 - **posts are missing**: a filter may hide them. set *show hidden posts as* to one line to see what is hidden and why.
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.4.3
+
+- save: posts the script did not catch while the page loaded are no longer looked up through x's embed service: it only answers x's own embeds since december 2026. they come from the data x already has on the page (xsave 1.8.10)
+- save: in the media viewer and the full-screen feed, such posts were saved as `x-…` instead of with the poster's handle (xsave 1.8.10)
 
 ### 0.4.2
 
