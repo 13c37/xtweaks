@@ -102,6 +102,14 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 | single downloads use zip file names | on | `user-id-img1.jpg` like inside the zip |
 | drop “-orig” from file names | off | |
 
+### wheel on volume
+
+scroll over a video's volume button or slider.
+
+| setting | default | what it does |
+|---|---|---|
+| volume step per scroll | 5% | 1, 2, 3, 4, 5 or 10% per wheel notch |
+
 ### filter
 
 hides posts on your screen only: no requests, no blocking or muting, nothing changes on your account. all filters are off by default and work at once when switched on.
