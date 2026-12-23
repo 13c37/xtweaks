@@ -68,7 +68,7 @@ click the download button next to share: in the action bar of a post, when a vid
 
 | setting | default | what it does |
 |---|---|---|
-| file name | `{user}-{id}-{n}` | template without extension. tokens: `{user}` handle, `{id}` post id, `{n}` media number, `{date}` post date (`yyyy-mm-dd`, utc), `{type}` `photo` / `video` / `gif`, `{filename}` x's own file name of the media (the `IMAGE_ID` in `pbs.twimg.com/media/IMAGE_ID`). a `/` creates subfolders in your downloads folder, e.g. `x/{user}/{date}-{id}-{n}`. subfolders need `GM_download`; in tampermonkey set settings → downloads → download mode to **browser api**. |
+| file name | `{user}-{id}-{n}` | template without extension. tokens: `{user}` handle, `{id}` post id, `{n}` media number, `{date}` post date (`yyyy-mm-dd`, utc), `{type}` `photo` / `video` / `gif`, `{filename}` x's own file name of the media (the `IMAGE_ID` in `pbs.twimg.com/media/IMAGE_ID`). a `/` creates subfolders in your downloads folder, e.g. `x/{user}/{date}-{id}-{n}`. subfolders need `GM_download`; in violentmonkey turn on settings → **use browser download api**, in tampermonkey set settings → downloads → download mode to **browser api**. |
 | include media of quoted posts | on | also downloads the media of a quoted post |
 | save gifs as | `.gif` | `.gif` converts in the browser, `.mp4` saves x's original file (smaller, instant) |
 | gif frame rate | auto | auto reads the clip's own frame rate from the mp4 (capped at 25 fps) and lowers it for long or large clips to keep files around 10–25 mb, never below 10 fps. 10 / 15 / 25 fps force a rate |
@@ -135,6 +135,7 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **clicking a photo opens x's own view**: *clicking a photo opens the original* is off, or the photo viewer is switched off (the post button and <kbd>v</kbd> work either way when it's on).
 - **download button shows fail right away**: neither the page data nor the embed api had the post (deleted, protected or age-restricted posts). reload the page and retry.
 - **nothing downloads with tampermonkey**: settings → downloads (beta) → set download mode to **browser api** and make sure `jpg`, `png`, `webp`, `mp4` and `gif` are in the whitelist. the fetch fallback covers most other cases.
+- **large videos show up late with violentmonkey**: turn on settings → **use browser download api**. by default the file only appears once it has loaded completely; with the option the download starts right away and shows its progress in the browser.
 - **posts are missing**: a filter may hide them. set *show hidden posts as* to one line to see what is hidden and why.
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
