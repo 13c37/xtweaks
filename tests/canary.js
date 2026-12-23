@@ -72,6 +72,14 @@ for (const domain of domains) {
   };
 }
 
+checks['gif converter: gifconvert.vxtwitter.com'] = async () => {
+  const id = 'FedW-7_WIAExgJ3'; // a gif from 2022, x.com/CarinCamen/status/1578325840995442689
+  const link = /https:\/\/gifconvert\.[^`'"]*\$\{id\}[^`'"]*/.exec(script)?.[0];
+  need(link, 'found no gifconvert link in xtweaks.user.js, fix this check');
+  const body = await get(link.replace('${id}', id), DISCORD);
+  need(body.slice(0, 40).includes('ftypavis'), 'no animated avif');
+};
+
 const markers = [...script.matchAll(/in sync with (\w+) ([\d.]+)/g)];
 if (!markers.length) checks['sync markers'] = async () => need(false, 'found no sync markers in xtweaks.user.js, fix this check');
 for (const [, name, version] of markers) {

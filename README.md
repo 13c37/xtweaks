@@ -32,7 +32,7 @@ want only one tweak? the single scripts stay maintained.
 |---|---|
 | **photo viewer** | click a photo: every photo of the post in original size, one below the other. photo carousels can be dragged with the mouse. <br>single script: [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
 | **download button** | one click in the post or the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` or the original `.mp4`. quoted posts included, file names by your own template. <br>single script: [xsave](https://github.com/13c37/xsave) |
-| **embed links** | share, then **copy embed link**, or <kbd>ctrl</kbd> <kbd>c</kbd> on a focused post: copies a `vxtwitter.com` link, so the post shows up in discord, telegram and co. other domains: fixupx.com, o.fixupx.com or your own. <br>single script: [xembed](https://github.com/13c37/xembed) |
+| **embed links** | share, then **copy embed link**, or <kbd>ctrl</kbd> <kbd>c</kbd> on a focused post: copies a `vxtwitter.com` link, so the post shows up in discord, telegram and co. other domains: fixupx.com, o.fixupx.com or your own. a star on gifs copies just the gif. <br>single script: [xembed](https://github.com/13c37/xembed) |
 | **wheel on volume** | scroll over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step. anywhere else the wheel scrolls as usual. |
 | **filter** | hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick. every filter is off until you switch it on. |
 
@@ -62,7 +62,7 @@ settings: **scripts** in x's more menu, right above settings and privacy (or the
 
 ### embed links
 
-share → **copy embed link** on any post, then paste it into discord.
+share → **copy embed link** on any post, then paste it into discord. only the gif, without the post: click the star next to x's gif badge.
 
 | setting | default | what it does |
 |---|---|---|
@@ -71,6 +71,7 @@ share → **copy embed link** on any post, then paste it into discord.
 | keep the photo number | on | from the photo viewer, link `/photo/n` so discord shows that photo |
 | share menu: copy link | on | turns x's copy link into copy embed link |
 | copy button next to share | off | one extra button in every post's action bar |
+| star on gifs | on | a star next to x's gif badge that copies the bare gif (`gifconvert.vxtwitter.com/….avif`) instead of the post. always from vxtwitter, whatever the embed domain |
 | ctrl + c on a focused post | on | copies the focused post's embed link when no text is selected |
 | show a message after copying | on | the toast |
 
@@ -152,6 +153,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
 
 ## changelog
+
+### 0.4.5
+
+- embed: new star next to the gif badge copies the gif itself, not the post. pasted into discord it shows only the gif, ready for discord's own star. switch: **star on gifs** (xembed 1.0.16)
 
 ### 0.4.4
 

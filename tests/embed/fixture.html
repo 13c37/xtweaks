@@ -22,14 +22,18 @@ const POSTS = [
   { user: 'nasa', id: '1001' },
   { user: 'alice', id: '1002', quote: { user: 'bob', id: '1003' } },
 ];
-const quote = (q) => q ? `<div role="link" tabindex="0"><div><span>@${q.user}</span></div><div>quoted ${q.id}</div></div>` : '';
+// ?gif=1: post 1001 and the quote in 1002 hold a gif, 1002 itself a video. not seen live (x serves the new layout to everyone we
+// can test with): test ids and the badge's div[dir=ltr] > span from public userscripts. g2 has only its poster
+const player = (id, media, badge) => !Q.get('gif') ? '' : `<div class="player" id="${id}" data-testid="videoPlayer" style="position:relative;height:120px"><div data-testid="videoComponent" style="height:100%"><video ${media} preload="none" style="width:100%;height:100%"></video></div>
+  <div class="row" style="position:absolute;left:12px;bottom:12px;display:flex;gap:4px;pointer-events:none"><div class="badge" style="height:24px;border-radius:4px;background:rgba(0,0,0,.77);color:#fff;padding:0 4px;display:flex;align-items:center"><div dir="ltr"><span>${badge}</span></div></div></div></div>`;
+const quote = (q) => q ? `<div role="link" tabindex="0"><div><span>@${q.user}</span></div><div>quoted ${q.id}</div>${player('g2', 'poster="https://pbs.twimg.com/tweet_video_thumb/HaQuoted_2?format=jpg"', 'GIF')}</div>` : '';
 const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes">
   <div><button data-testid="reply">${icon}</button></div><div><button data-testid="retweet" aria-haspopup="menu">${icon}</button></div>
   <div><button data-testid="like">${icon}</button></div><div><button data-testid="bookmark">${icon}</button></div>
   <div><button aria-label="Share post" aria-haspopup="menu" aria-expanded="false">${icon}</button></div></div>`;
 const post = (p) => `<div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0" id="t${p.id}">
   <div><a href="/${p.user}">@${p.user}</a> · <a href="/${p.user}/status/${p.id}"><time datetime="2026-12-01T00:00:00.000Z">dec 1</time></a></div>
-  <div data-testid="tweetText">post ${p.id}</div>${quote(p.quote)}${actions()}</article></div>`;
+  <div data-testid="tweetText">post ${p.id}</div>${p.id === '1001' ? player('g1', 'src="https://video.twimg.com/tweet_video/HaPJ_SLX-A1.mp4" poster="https://pbs.twimg.com/tweet_video_thumb/HaPJ_SLX-A1?format=jpg&name=small"', 'GIF') : player('v1', 'src="blob:https://x.com/1" poster="https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg"', '01:03')}${quote(p.quote)}${actions()}</article></div>`;
 document.getElementById('timeline').innerHTML = POSTS.map(post).join('');
 
 const LABEL = Q.get('lang') === 'fi' ? 'Kopioi linkki' : 'Copy link';
@@ -50,5 +54,7 @@ document.addEventListener('click', (e) => {
   if (share) openMenu(share);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+window.__nav = 0;
+if (Q.get('gif')) document.addEventListener('click', (e) => { if (e.target.closest('article, [data-href]')) window.__nav++; });
 window.__ready = true;
 </script></body></html>
