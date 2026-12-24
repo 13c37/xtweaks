@@ -17,6 +17,10 @@ python tests/spots/suite.py
 
 `python tests/<module>/suite.py path/to/other.user.js` runs the checks against another copy of the script, e.g. the one on `main`, to see whether a check catches a bug.
 
+the viewer suite, by far the longest, is a list of sections (`@section` functions), each with its own browser, so they run in any order. `--part 2/4` runs every 4th section starting with the 2nd; ci runs the four parts side by side, and a new section lands in one of them by itself.
+
+wait for what should happen (`until`, `still`, `quiet`, `moved` at the top of `tests/viewer/suite.py`), not for a fixed time. a fixed wait is right only where the check is that nothing happens (no viewer after ctrl + click) or where the time itself is tested.
+
 covers:
 - **embed** (`tests/embed`, ported from xembed; x-web fixture modelled on x.com in dec 2026: base-ui share menu, `icon-link`, the photo viewer dialog), on both layouts: relabelling and taking over x's copy link (click and enter), the menu closing, the toast, quoted posts, ctrl + c on a focused post and a focused quote, ctrl + c with a text selection, the clipboard fallback for a menu the script can't read, the optional button (also on a post without counts, whose bar has no role on x-web, and in the photo viewer), the star on gifs (placement, quoted gifs, none on videos, a reused player, a redrawn badge, switched off), everything switched off; the photo viewer, preset, custom and invalid domains.
 - **save** (`tests/save`, ported from xsave): one button per post with media on both layouts (none on text posts, quoted posts or outer articles), labels, icon size and colour taken from x's own icons, graphql capture over fetch and xhr in both json shapes, the inline ssr payload, quoted media, highest-bitrate video, the relay store and dom fallbacks, no request to x's embed api, the fail state and its reset, recycled articles, the `GM_download` → blob fallback, file name template and sanitising, gif conversion (frame count, delay, auto and forced fps, mp4 fallback).

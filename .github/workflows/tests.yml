@@ -20,14 +20,19 @@ jobs:
       - run: node build.js --check
       - run: node --check xtweaks.user.js
 
-  # one job per module: the suites don't depend on each other
+  # one job per module, four for the viewer's long suite: neither the suites nor the viewer's sections depend on each other
   modules:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        module: [embed, save, viewer, volume, filter, nav, spots]
+        module: [embed, save, volume, filter, nav, spots]
+        include:
+          - { module: viewer, part: 1/4 }
+          - { module: viewer, part: 2/4 }
+          - { module: viewer, part: 3/4 }
+          - { module: viewer, part: 4/4 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -37,9 +42,10 @@ jobs:
           cache-dependency-path: tests/requirements.txt
       - run: pip install -r tests/requirements.txt
       - run: python -m playwright install --with-deps chromium
-      - run: python "tests/$MODULE/suite.py"
+      - run: python "tests/$MODULE/suite.py" ${PART:+--part "$PART"}
         env:
           MODULE: ${{ matrix.module }}
+          PART: ${{ matrix.part }}
 
   # the check the "protect main" ruleset requires: green only when all of them are
   suite:
