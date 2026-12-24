@@ -150,9 +150,13 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **nothing downloads with tampermonkey**: settings → downloads (beta) → set download mode to **browser api** and make sure `jpg`, `png`, `webp`, `mp4` and `gif` are in the whitelist. the fetch fallback covers most other cases.
 - **large videos show up late with violentmonkey**: turn on settings → **use browser download api**. by default the file only appears once it has loaded completely; with the option the download starts right away and shows its progress in the browser.
 - **posts are missing**: a filter may hide them. set *show hidden posts as* to one line to see what is hidden and why.
-- **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`.
+- **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`. a line ending in *x may have changed its page* names the tweak that needs a fix: please open an issue with it.
 
 ## changelog
+
+### 0.4.6
+
+- when x changes its page and a tweak can't find its place any more, the script now writes one line to the browser console (`f12`, filter for `[xtweaks]`) that names the tweak. nothing is sent anywhere
 
 ### 0.4.5
 

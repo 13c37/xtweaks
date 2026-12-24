@@ -30,6 +30,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - `id` is the storage key (`GM_getValue(id)`) and the css prefix (`xt-<id>-…`): never rename it, users' settings live under it. exception: the viewer keeps twOpenOriginalImage's own dom and css names (see [docs/decisions.md](docs/decisions.md)).
 - everything a module does happens inside `start(settings)`; nothing at load time. the core starts each module in its own `try`, so one broken module can't take the others down.
 - a module returns `{ refresh }` when saved settings should apply without a reload; without it, closing the panel after a change asks for a reload.
+- a module also returns `spots` for what it must find on x's pages (`[message, place, found]`, see `watchSpots()` in `src/core.js`), so the console says when x changed it.
 - the settings panel follows [docs/settings-panel.md](docs/settings-panel.md), the shared layout and behaviour for all 13c37 script panels (xtweaks, xembed, xsave, twOpenOriginalImage); change it there first, then in every script.
 - how modules hook into x's pages (where buttons go, finding the post, feedback, defaults, selectors) follows [docs/x-ui-rules.md](docs/x-ui-rules.md), shared by all 13c37 x scripts; change it there first, then in every script.
 - a module that should also run on photo pages (`pbs.twimg.com/media/…`) sets `imagePages: true`; there the others don't start and there is no settings menu.

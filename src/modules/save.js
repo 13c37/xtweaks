@@ -709,6 +709,10 @@ defineModule((() => {
       @keyframes xt-save-spin { to { transform: rotate(360deg); } }
     `);
 
-    return { refresh: () => queueScan(true) };
+    return {
+      refresh: () => queueScan(true),
+      spots: () => [['no download button on posts with photos', 'article img[src*="//pbs.twimg.com/media/"]',
+        () => !!document.querySelector('.xt-save-btn')]],
+    };
   }
 })());

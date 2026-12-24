@@ -92,9 +92,21 @@ defineModule((() => {
     },
     start(settings) {
       // the viewer reads the page (body, theme, layout) when it starts: wait for it, like the standalone script (document-end)
-      const run = () => viewer(window, document, { ...settings });
+      let on = false;
+      const run = () => {
+        // set by whichever runs first, the standalone script or this one
+        on = !document.getElementById('twOpenOriginalImage_touched');
+        viewer(window, document, { ...settings });
+      };
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
       else run();
+      // the photo link: NEW_X_PHOTO_LINK_SELECTOR below. only photos in a link to x itself count: video covers, ad cards
+      // and photos in quoted posts are the same kind of image without a photo link (checked live 2026-12-24)
+      return {
+        spots: () => (on ? [['photo links not found',
+          'article a[href^="/"]:not([href*="/article/"], [href*="/video/"]) img[src*="//pbs.twimg.com/media/"]',
+          () => !!document.querySelector('a[href*="/status/"][href*="/photo/"]')]] : []),
+      };
     },
   };
 

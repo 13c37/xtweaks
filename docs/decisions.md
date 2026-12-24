@@ -27,6 +27,11 @@
 - **hidden rows on the new layout** (checked live 2026-12-22): x's list measures a hidden row and closes the gap itself. `j` / `k` get stuck on a hidden post unless its `data-navigation-stop` is removed.
 - **a run of hidden posts ends in lines.** x loads more while less than about 1.75 screens are left; with everything hidden it would load on and on. after 20 hidden rows in a row the next ones take up a line each.
 - **the filter leaves suggestions and labels out on the old layout**: x serves the new layout to the test account, so neither could be checked there.
+- **self-check: the script says when x moved something** (0.4.6). a module that no longer finds its spot does nothing and throws nothing, so it went unnoticed. `watchSpots()` in the core asks each running module for its spots every 5 seconds and writes one console line when a spot is missing three times in a row although at least three of its places are there. `start()` returns the spots, so they use the module's own selectors and a module that is off or idle has none.
+  - only on the home feed and post pages: lists of notifications, media or bookmarks may have posts without photos, buttons or rows.
+  - it stays quiet when in doubt: a missed change is better than a false alarm. so it doesn't see a change that hits only some posts, one that takes away the posts or photos themselves, or the share menu's own rows.
+  - volume has no spot: x only adds the slider while the pointer is over the mute button.
+  - console only: no message on the page, no setting, nothing sent. xtweaks only, the single scripts have no core to put it in.
 
 ## rejected
 
