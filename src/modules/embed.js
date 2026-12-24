@@ -398,6 +398,10 @@ defineModule((() => {
       .xt-embed-btn[data-state="fail"], .xt-embed-gif[data-state="fail"] { color: rgb(244, 33, 46); }
     `);
 
-    return { refresh: queueScan };
+    return {
+      refresh: queueScan,
+      spots: () => (settings.shareMenu || settings.button ? [['share button not found', 'article:has(a[href*="/status/"])',
+        () => [...document.querySelectorAll('article button, article [role="button"]')].some(isShare)]] : []),
+    };
   }
 })());

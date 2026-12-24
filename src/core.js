@@ -22,9 +22,13 @@ const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
  * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
  * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
  * @property {(key: string, input: HTMLElement) => HTMLElement | void} [helper]  extra controls under a field's row
- * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
- *   refresh, changed settings apply after reloading x
+ * @property {(settings: object) => ({ refresh?: () => void, spots?: () => Spot[] } | void)} start  runs once, if
+ *   switched on; without refresh, changed settings apply after reloading x. spots: see watchSpots()
  * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
+ */
+/**
+ * something a module must find on x's pages to work
+ * @typedef {[message: string, place: string, found: () => boolean]} Spot  place: selector of what has the spot in it
  */
 /** @type {Module[]} */
 const MODULES = [];
@@ -68,6 +72,38 @@ function startModules() {
       console.error(LOG, `${mod.id} failed to start`, err);
     }
   }
+}
+
+// ── self-check ──────────────────────────────────────────────────────────
+// x changes its pages without notice, and a module that no longer finds its spot just does nothing. so every few seconds
+// the core looks for each module's spots and writes one line to the console when one is missing although its places are
+// there. only on the home feed and on post pages: other pages have posts without photos, buttons or rows of their own.
+// it only reads the page: nothing is sent, and the line holds nothing about the posts.
+function watchSpots() {
+  const PAGES = /^\/(?:home|\w{1,20}\/status\/\d+)\/?$/;
+  const EVERY = 5000; // ms
+  const PLACES = 3; // so many places without the spot on the page …
+  const TIMES = 3; // … on so many looks in a row: a page still loading is not a changed page
+  const misses = new Map();
+  const settled = new Set(); // found or reported: done until the next page load
+  setInterval(() => {
+    if (document.hidden) return;
+    for (const mod of MODULES) {
+      for (const [message, place, found] of running[mod.id]?.spots?.() || []) {
+        const key = `${mod.id}: ${message}`;
+        if (settled.has(key)) continue;
+        if (!PAGES.test(location.pathname) || document.querySelectorAll(place).length < PLACES) misses.delete(key);
+        else if (found()) settled.add(key);
+        else {
+          misses.set(key, (misses.get(key) || 0) + 1);
+          if (misses.get(key) < TIMES) continue;
+          settled.add(key);
+          const layout = document.getElementById('react-root') ? 'old' : 'new';
+          console.warn(LOG, `${GM_info.script.version}: ${key} (${layout} layout). x may have changed its page`);
+        }
+      }
+    }
+  }, EVERY);
 }
 
 // ── settings panel ───────────────────────────────────────────────────────

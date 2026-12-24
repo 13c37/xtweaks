@@ -515,6 +515,8 @@ defineModule((() => {
         list = settings.list;
         typing = setTimeout(apply, wait);
       },
+      spots: () => (active ? [['rows of the post list not found', 'article:has(a[href*="/status/"])',
+        () => !!document.querySelector(`:is(${ROW}) article`)]] : []),
     };
   }
 })());

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.4.5
+// @version      0.4.6
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
@@ -61,9 +61,13 @@
    * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
    * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
    * @property {(key: string, input: HTMLElement) => HTMLElement | void} [helper]  extra controls under a field's row
-   * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
-   *   refresh, changed settings apply after reloading x
+   * @property {(settings: object) => ({ refresh?: () => void, spots?: () => Spot[] } | void)} start  runs once, if
+   *   switched on; without refresh, changed settings apply after reloading x. spots: see watchSpots()
    * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
+   */
+  /**
+   * something a module must find on x's pages to work
+   * @typedef {[message: string, place: string, found: () => boolean]} Spot  place: selector of what has the spot in it
    */
   /** @type {Module[]} */
   const MODULES = [];
@@ -107,6 +111,38 @@
         console.error(LOG, `${mod.id} failed to start`, err);
       }
     }
+  }
+
+  // ── self-check ──────────────────────────────────────────────────────────
+  // x changes its pages without notice, and a module that no longer finds its spot just does nothing. so every few seconds
+  // the core looks for each module's spots and writes one line to the console when one is missing although its places are
+  // there. only on the home feed and on post pages: other pages have posts without photos, buttons or rows of their own.
+  // it only reads the page: nothing is sent, and the line holds nothing about the posts.
+  function watchSpots() {
+    const PAGES = /^\/(?:home|\w{1,20}\/status\/\d+)\/?$/;
+    const EVERY = 5000; // ms
+    const PLACES = 3; // so many places without the spot on the page …
+    const TIMES = 3; // … on so many looks in a row: a page still loading is not a changed page
+    const misses = new Map();
+    const settled = new Set(); // found or reported: done until the next page load
+    setInterval(() => {
+      if (document.hidden) return;
+      for (const mod of MODULES) {
+        for (const [message, place, found] of running[mod.id]?.spots?.() || []) {
+          const key = `${mod.id}: ${message}`;
+          if (settled.has(key)) continue;
+          if (!PAGES.test(location.pathname) || document.querySelectorAll(place).length < PLACES) misses.delete(key);
+          else if (found()) settled.add(key);
+          else {
+            misses.set(key, (misses.get(key) || 0) + 1);
+            if (misses.get(key) < TIMES) continue;
+            settled.add(key);
+            const layout = document.getElementById('react-root') ? 'old' : 'new';
+            console.warn(LOG, `${GM_info.script.version}: ${key} (${layout} layout). x may have changed its page`);
+          }
+        }
+      }
+    }, EVERY);
   }
 
   // ── settings panel ───────────────────────────────────────────────────────
@@ -901,7 +937,11 @@
         .xt-embed-btn[data-state="fail"], .xt-embed-gif[data-state="fail"] { color: rgb(244, 33, 46); }
       `);
 
-      return { refresh: queueScan };
+      return {
+        refresh: queueScan,
+        spots: () => (settings.shareMenu || settings.button ? [['share button not found', 'article:has(a[href*="/status/"])',
+          () => [...document.querySelectorAll('article button, article [role="button"]')].some(isShare)]] : []),
+      };
     }
   })());
 
@@ -1616,7 +1656,11 @@
         @keyframes xt-save-spin { to { transform: rotate(360deg); } }
       `);
 
-      return { refresh: () => queueScan(true) };
+      return {
+        refresh: () => queueScan(true),
+        spots: () => [['no download button on posts with photos', 'article img[src*="//pbs.twimg.com/media/"]',
+          () => !!document.querySelector('.xt-save-btn')]],
+      };
     }
   })());
 
@@ -1714,9 +1758,21 @@
       },
       start(settings) {
         // the viewer reads the page (body, theme, layout) when it starts: wait for it, like the standalone script (document-end)
-        const run = () => viewer(window, document, { ...settings });
+        let on = false;
+        const run = () => {
+          // set by whichever runs first, the standalone script or this one
+          on = !document.getElementById('twOpenOriginalImage_touched');
+          viewer(window, document, { ...settings });
+        };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
         else run();
+        // the photo link: NEW_X_PHOTO_LINK_SELECTOR below. only photos in a link to x itself count: video covers, ad cards
+        // and photos in quoted posts are the same kind of image without a photo link (checked live 2026-12-24)
+        return {
+          spots: () => (on ? [['photo links not found',
+            'article a[href^="/"]:not([href*="/article/"], [href*="/video/"]) img[src*="//pbs.twimg.com/media/"]',
+            () => !!document.querySelector('a[href*="/status/"][href*="/photo/"]')]] : []),
+        };
       },
     };
 
@@ -8280,6 +8336,8 @@
           list = settings.list;
           typing = setTimeout(apply, wait);
         },
+        spots: () => (active ? [['rows of the post list not found', 'article:has(a[href*="/status/"])',
+          () => !!document.querySelector(`:is(${ROW}) article`)]] : []),
       };
     }
   })());
@@ -8292,4 +8350,5 @@
     navSettings('xtweaks', 'M15 9.5A5.5 5.5 0 0 0 9.25 4l1.46 1.3a3.83 3.83 0 1 1-5.42 5.4L4 9.26q0-.05 0 0C4 12.29 6.46 15 9.5 15q1.14 0 2.12-.42l.61-.26 5.23 5.22a1.48 1.48 0 0 0 2.08-2.08l-5.22-5.23.26-.61q.41-.99.42-2.12m2 0a8 8 0 0 1-.34 2.24l4.3 4.3a3.47 3.47 0 1 1-4.92 4.92l-4.3-4.3A7.5 7.5 0 0 1 2 9.5C2 8.1 2.5 7 3 6l3.7 3.3a1.83 1.83 0 0 0 2.6-2.6L6 3c1-.5 2.1-1 3.5-1A7.5 7.5 0 0 1 17 9.5', openSettings);
   }
   startModules();
+  if (!IMAGE_PAGE) watchSpots();
 })();

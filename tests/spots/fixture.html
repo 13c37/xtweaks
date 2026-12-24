@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- a post list with photos, built like x's: x-web (?layout=new) or the old layout (?layout=old, #react-root).
+     ?break=like,share,photo,row renames what a module looks for, as if x had changed its page; ?posts=<n> sets how many
+     posts there are, ?photos=quote,video,ad,article shows other images than a post's own photo (the same kind of url, but no
+     photo link; as on x.com 2026-12-24); window.__render(break, posts) draws the list again. -->
+<html lang="en"><head><meta charset="utf-8"><style>
+body { margin: 0; font: 14px sans-serif; }
+img { width: 100px; height: 60px; background: #333; }
+[role=group] { display: flex; gap: 12px; }
+</style></head><body><div id="root"></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const old = Q.get('layout') === 'old';
+if (old) document.getElementById('root').id = 'react-root';
+if (Q.has('standalone')) document.documentElement.append(Object.assign(document.createElement('b'), { id: 'twOpenOriginalImage_touched' }));
+const icon = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h18v18H3z"/></svg>';
+window.__render = (broken = '', posts = 5) => {
+  const is = (part) => broken.split(',').includes(part);
+  const like = is('like') ? 'love' : 'like';
+  const list = Array.from({ length: posts }, (_, i) => {
+    const url = `/someone/status/${1000 + i}`;
+    const img = `<img alt="Image" src="https://pbs.twimg.com/media/key${i}?format=jpg&name=small">`;
+    const other = Q.get('photos');
+    const photo = other === 'video' ? `<div role="group" aria-label="Video"><div>${img}</div></div>`
+      : other === 'ad' ? `<a href="https://example.com/" target="_blank">${img}</a>`
+      : other === 'article' ? `<a href="/someone/article/${i}">${img}</a>`
+      : other === 'quote' ? (old ? `<div role="link" tabindex="0">${img}</div>`
+        : `<div role="link" data-href="/other/status/9${i}" data-slot="embedded-tweet-frame"><article><a href="/other/status/9${i}">1h</a>${img}</article></div>`)
+      : `<a href="${url}/${is('photo') ? 'picture' : 'photo'}/1">${img}</a>`;
+    if (old) {
+      return `<div${is('row') ? '' : ' data-testid="cellInnerDiv"'}><article data-testid="tweet"><a href="${url}"><time>1h</time></a><p>secret text</p>${photo}
+        <div role="group"><button data-testid="reply">${icon}</button><button data-testid="retweet" aria-haspopup="menu">${icon}</button>
+        <button data-testid="${like}">${icon}</button><div><button${is('share') ? '' : ' aria-haspopup="menu"'}>${icon}</button></div></div></article></div>`;
+    }
+    return `<li${is('row') ? '' : ` data-index="${i}"`}><div role="link" data-href="${url}"><article><a href="${url}">1h</a><p>secret text</p>${photo}
+      <div role="group"><div data-engagement-action="reply"><button>${icon}</button></div><div data-engagement-action="retweet"><button aria-haspopup="menu">${icon}</button></div>
+      <div data-engagement-action="${like}"><button>${icon}</button></div><button${is('share') ? '' : ' data-engagement-action="share"'}>${icon}</button></div></article></div></li>`;
+  });
+  document.getElementById(old ? 'react-root' : 'root').innerHTML = old ? list.join('') : `<ul>${list.join('')}</ul>`;
+};
+window.__render(Q.get('break') || '', Number(Q.get('posts') ?? 5));
+</script></body></html>
