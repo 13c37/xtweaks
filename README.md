@@ -6,7 +6,12 @@ five tweaks for x (twitter) in one userscript. each has its own switch. works on
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610378?label=installs)](https://greasyfork.org/en/scripts/610378-xtweaks)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/demo.webp" width="1152" alt="demo: drag through the photos, open them in original size, step through the post with j and k, switch the size with s, scroll through the whole post, copy a link that embeds, download every photo at once">
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 560px)" srcset="docs/demo-phone-still.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
+  <source media="(max-width: 560px)" srcset="docs/demo-phone.webp">
+  <img src="docs/demo.webp" width="960" alt="demo: click through a long row of photos on x, then drag it with the mouse to the last one, a black cat. on a video the volume slider is always too loud or too quiet, the mouse wheel sets it right">
+</picture>
 
 <img src="docs/settings.webp" align="right" width="300" alt="the xtweaks settings panel">
 
@@ -22,7 +27,7 @@ every tweak has a switch and its own settings: **scripts** in x's more menu, rig
 
 want only one tweak? the single scripts stay maintained.
 
-<sub>demo artwork: [@hex_termina](https://x.com/hex_termina)</sub>
+<sub>demo artwork: [@hex_termina](https://x.com/hex_termina), video: [@eternalaira](https://x.com/eternalaira), cat: [@MeowCatqqaz](https://x.com/MeowCatqqaz) (laid over the last photo of the post)</sub>
 
 <br clear="both">
 

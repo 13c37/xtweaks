@@ -66,11 +66,12 @@ published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). 
 
 ### demo
 
-`docs/demo.webp` (photo carousel, photo viewer, embed link, download button) and `docs/settings.webp` are real captures from a normal browser on x's new layout, dark theme. the demos of xsave, twOpenOriginalImage and xembed are cut from the same take as this one, so the set reads as one.
+the demo is one film in two cuts: `docs/demo.webp` (wide, 960 px at 60 fps) and `docs/demo-phone.webp` (640 px at 30 fps, for screens up to 560 px and for greasy fork, which shows one plain picture), each with a `-still` for people who turn motion off. it shows dragging the photo row and volume by mouse wheel; the viewer has its own film in twOpenOriginalImage. `docs/settings.webp` is a real capture from a normal browser on x's new layout, dark theme.
 
-- the look is that of [13c37.dev/projects](https://13c37.dev/projects/): dark frame, the steps with their keys in a bar below the picture, or beside it when the demo is one tall post. nothing covers the footage except click markers. stills (xshadow, streamtweaks) get the same frame.
-- real captures only, no mock pages. zooms are fine; the footage plays at normal speed, waiting is cut. artwork in the demo is credited under it.
-- animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). record at 1440p and 60 fps, export at 30 fps, keep each file under 5 mb. show it at twice the pixels it is drawn with where the size allows, so text stays sharp on scaled screens.
+- the look is that of [13c37.dev/projects](https://13c37.dev/projects/): only the post on black, with a short caption in the picture. the demos of xsave and xembed still have the older look (dark frame, steps in a bar) until they get their film.
+- the footage is the real page with the real script, no mock pages. the pointer and captions are laid on top, and the light goes down while photos fly past, so it never flashes more than 3 times a second. the cat is the one exception: it covers the last photo of the post, and the credit line says so.
+- the artwork is credited under it, and no account name of ours shows.
+- animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). replace all four files together and keep each under 5 mb.
 - re-capture when the visible ui of a script changes.
 
 ### x's two layouts
