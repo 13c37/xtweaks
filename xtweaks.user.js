@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.4.6
+// @version      0.4.7
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
@@ -1669,7 +1669,7 @@
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
   // viewer() below is that script's code, unchanged except for its guard message. only the settings
   // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
-  // in sync with twOpenOriginalImage 0.1.68
+  // in sync with twOpenOriginalImage 0.1.69
   //
   // The MIT License (MIT)
   // 
@@ -4033,7 +4033,7 @@
                               }
                               else {
                                   image_overlay_container_scroll_to( {
-                                      offset : target_container.getBoundingClientRect().top - top_offset
+                                      offset : get_scroller().scrollTop + target_container.getBoundingClientRect().top - top_offset
                                   ,   lock_after_scroll : true
                                   } );
                               }
@@ -4493,6 +4493,14 @@
                               set_image_container_to_current( image_overlay_container.querySelector( '.image-link-container.current' ), {
                                   scroll_to : true
                               ,   smooth_scroll : true
+                              } );
+                          } );
+                          
+                          add_event( image_overlay_container, 'jump-to-current-image-container', function () {
+                              clear_timerid_list();
+                              
+                              set_image_container_to_current( image_overlay_container.querySelector( '.image-link-container.current' ), {
+                                  scroll_to : true
                               } );
                           } );
                           
@@ -5639,6 +5647,13 @@
                           case 'fit-window' :
                               fire_event( image_overlay_container, 'image-fit-window' );
                               break;
+                      }
+                      
+                      // the photos above changed their height too: go back to the current one before the browser paints,
+                      // or another photo shows until the timer above runs (a carousel moves by transform, nothing shifts)
+                      if ( ! is_carousel_view() ) {
+                          fire_event( image_overlay_container, 'scroll-to-horizontal-middle' );
+                          fire_event( image_overlay_container, 'jump-to-current-image-container' );
                       }
                       
                       localStorage[ SCRIPT_NAME + '_saved_image_size' ] = image_size;
