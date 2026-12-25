@@ -1,8 +1,8 @@
 **five tweaks for x (twitter) in one script, each with its own switch.** works on the new x layout (x-web) and the old one.
 
-<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo.webp" width="1152" alt="demo: drag through the photos, open them in original size, step through the post with j and k, switch the size with s, scroll through the whole post, copy a link that embeds, download every photo at once">
+<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo-phone.webp" width="640" alt="demo: click through a long row of photos on x, then drag it with the mouse to the last one, a black cat. on a video the volume slider is always too loud or too quiet, the mouse wheel sets it right">
 
-<sub>demo artwork: @hex_termina</sub>
+<sub>demo artwork: @hex_termina, video: @eternalaira, cat: @MeowCatqqaz (laid over the last photo of the post)</sub>
 
 ### photo viewer
 - **click a photo**: every photo of the post in original size, one below the other
