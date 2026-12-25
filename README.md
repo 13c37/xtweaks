@@ -154,6 +154,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.4.7
+
+- photo viewer: pressing `s` no longer shows another photo for a moment before the current one is back in place (twOpenOriginalImage 0.1.69)
+
 ### 0.4.6
 
 - when x changes its page and a tweak can't find its place any more, the script now writes one line to the browser console (`f12`, filter for `[xtweaks]`) that names the tweak. nothing is sent anywhere

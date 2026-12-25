@@ -748,6 +748,26 @@ async def carousel(p):
 
 # ==== the old layout (fixture.html) ====
 @section
+async def size_switch(p):
+    """key s resizes every photo at once: the current one has to be in place in the same frame, not a moment later."""
+    b,ctx,pg,st=await setup(p)
+    await pg.click('[id="111"] a[href$="/photo/4"] img'); await ready(pg)
+    await until(pg,f"()=>{{const i=[...document.querySelectorAll('{OV} img.original-image')];return i.length==20&&i.every(i=>i.naturalWidth>0)}}",15000); await quiet(pg); await moved(pg)
+    # from the key press on: what every painted frame shows (photo under the bar, its distance to the bar, distance to the horizontal middle)
+    watch=f"""()=>{{const o=document.querySelector('{OV}'),out=window.__frames=[],t0=performance.now();
+        const look=()=>{{const c=o.querySelector('.image-link-container.current'),r=c.getBoundingClientRect(),n=[...o.querySelectorAll('.image-link-container')].find(e=>e.getBoundingClientRect().bottom>27);
+            out.push([n.dataset.imageNumber,c.dataset.imageNumber,Math.round(r.top-26),innerWidth<o.scrollWidth?Math.round(o.scrollLeft-(o.scrollWidth-innerWidth)/2):0]);
+            performance.now()-t0<600?requestAnimationFrame(look):window.__done=true}};
+        window.__done=false;addEventListener('keydown',()=>requestAnimationFrame(look),{{once:true,capture:true}})}}"""
+    for n in range(1,5):
+        await ev(pg,watch); await pg.keyboard.press('s'); await until(pg,'()=>window.__done'); await moved(pg)
+        size=await ev(pg,f"()=>{label('s')}"); frames=await ev(pg,'()=>window.__frames')
+        bad=[f for f in frames if f[0]!='4' or f[1]!='4' or abs(f[2])>1 or abs(f[3])>1]
+        check(f'S{n} key s keeps photo 4 in place on every frame ({size})', len(frames)>5 and not bad, (len(frames),len(bad),bad[:2]))
+    check('S5 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+@section
 async def old_post(p):
     # ---- A: 20-photo post, dark ----
     b,ctx,pg,st=await setup(p)
