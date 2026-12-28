@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.4.7
-// @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, wheel volume, filter · old and new layout
+// @version      0.5.0
+// @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, carousel drag, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xtweaks
@@ -63,6 +63,8 @@
    * @property {(key: string, input: HTMLElement) => HTMLElement | void} [helper]  extra controls under a field's row
    * @property {(settings: object) => ({ refresh?: () => void, spots?: () => Spot[] } | void)} start  runs once, if
    *   switched on; without refresh, changed settings apply after reloading x. spots: see watchSpots()
+   * @property {() => boolean} [startsOff]  asked once, before a switch is stored for it: true switches the tweak off (a
+   *   setting that became a tweak of its own keeps the user's choice)
    * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
    */
   /**
@@ -105,6 +107,10 @@
       store[mod.id] = { ...mod.defaults, ...GM_getValue(mod.id, {}) };
       if (IMAGE_PAGE && !mod.imagePages) continue;
       try {
+        if (enabled[mod.id] === undefined && mod.startsOff?.()) {
+          enabled[mod.id] = false;
+          GM_setValue('modules', { ...enabled });
+        }
         mod.load?.(store[mod.id]);
         if (isOn(mod)) running[mod.id] = mod.start(store[mod.id]) || {};
       } catch (err) {
@@ -1667,8 +1673,9 @@
   // ── viewer: original-size photo viewer ──────────────────────────────────
   // same feature as the standalone twOpenOriginalImage (github.com/13c37/twOpenOriginalImage), a fork of
   // furyu's original (github.com/furyutei/twOpenOriginalImage); its docs/ explain x's layouts and the viewer.
-  // viewer() below is that script's code, unchanged except for its guard message. only the settings
-  // differ: they live in the shared panel instead of gm_config, and a change applies after reloading x.
+  // viewer() below is that script's code, unchanged except for its guard message and without start_carousel_drag(),
+  // which is a tweak of its own here (drag.js). the settings differ too: they live in the shared panel instead of
+  // gm_config, and a change applies after reloading x.
   // in sync with twOpenOriginalImage 0.1.69
   //
   // The MIT License (MIT)
@@ -1689,7 +1696,6 @@
     // same keys and defaults as the standalone script's settings
     const DEFAULTS = {
       OVERRIDE_CLICK_EVENT: true,
-      CAROUSEL_DRAG: true,
       DEFAULT_ACTION_ON_CLICK_EVENT: 'display_all',
       DEFAULT_ACTION_ON_ALT_CLICK_EVENT: 'display_one',
       DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT: 'download_one',
@@ -1717,7 +1723,6 @@
       fields: [
         ['click actions', [
           ['OVERRIDE_CLICK_EVENT', 'clicking a photo opens the original', 'switch'],
-          ['CAROUSEL_DRAG', 'drag photo carousels with the mouse', 'switch', 'new x layout'],
           ['DEFAULT_ACTION_ON_CLICK_EVENT', 'click', ACTIONS],
           ['DEFAULT_ACTION_ON_ALT_CLICK_EVENT', 'alt + click', ACTIONS_OR_NOTHING],
           ['DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT', 'shift + click', ACTIONS_OR_NOTHING],
@@ -1762,7 +1767,12 @@
         const run = () => {
           // set by whichever runs first, the standalone script or this one
           on = !document.getElementById('twOpenOriginalImage_touched');
-          viewer(window, document, { ...settings });
+          try {
+            viewer(window, document, { ...settings });
+          } finally {
+            // tells the drag module that this element is ours and not the standalone script's
+            if (on) document.getElementById('twOpenOriginalImage_touched')?.setAttribute('data-xtweaks', '');
+          }
         };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
         else run();
@@ -1820,7 +1830,6 @@
   ,   PLACE_POST : true // true: clicks on post pages
   ,   PLACE_MEDIA : true // true: clicks on photo grids (a profile's media tab, search → media)
   ,   PLACE_DM : true // true: clicks in direct messages
-  ,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse like scrolling a page
   ,   VIEWER_CAROUSEL : false // true: the viewer shows one photo at a time and slides sideways instead of scrolling
   ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
   ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
@@ -7221,7 +7230,233 @@
       } // end of start_photo_link_fallback()
       
       
-      function start_carousel_drag() {
+      function start_key_observer() {
+          function is_valid( active_element ) {
+              // no shortcuts while typing: any editable text, search box, text field or drop-down
+              if ( ( ! active_element ) || active_element.isContentEditable || active_element.matches( 'textarea, select, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"], [type="image"])' ) ) {
+                  return false;
+              }
+              return true;
+          } // end of is_valid()
+          
+          add_event( d.body, 'keypress', function ( event ) {
+              var active_element = d.activeElement;
+              
+              if ( ! is_valid( active_element ) ) {
+                  return;
+              }
+              
+              var key_code = event.which;
+              
+              switch ( key_code ) {
+                  default :
+                      var image_overlay_container = get_visible_overlay_container();
+                      
+                      if ( ! image_overlay_container ) {
+                          break;
+                      }
+                      
+                      if (
+                          ( 65 <= key_code && key_code <= 90 ) || // [A-Z]
+                          ( 97 <= key_code && key_code <= 122 ) || // [a-z]
+                          ( 48 <= key_code && key_code <= 57 ) || // [0-9]
+                          ( 44 <= key_code && key_code <= 47 ) || // [,\-./]
+                          ( 60 <= key_code && key_code <= 63 ) // [<=>?]
+                      ) {
+                          // オーバーレイ表示中は、標準のショートカットキーを無効化
+                          event.stopPropagation();
+                          event.preventDefault();
+                      }
+                      break;
+              }
+          } );
+          
+          add_event( d.body, 'keydown', function ( event ) {
+              var active_element = d.activeElement;
+              
+              if ( ( ! is_valid( active_element ) ) || event.ctrlKey || event.metaKey || event.altKey ) {
+                  return; // ctrl / cmd / alt + key belongs to the browser and x (e.g. ctrl+v paste)
+              }
+              
+              var key_code = event.keyCode;
+              
+              switch ( key_code ) {
+                  case OPTIONS.KEYCODE_DISPLAY_IMAGES :
+                      return view_images_on_keypress( event );
+                  
+                  case OPTIONS.KEYCODE_CLOSE_OVERLAY :
+                      return close_overlay_on_keypress( event );
+                  
+                  default :
+                      if ( check_overlay_key_event( key_code, event ) ) {
+                          return false;
+                      }
+                      break;
+              }
+          } );
+          
+      } // end of start_key_observer()
+      
+      
+      
+      
+      function insert_css( css_rule_text ) {
+          var parent = d.querySelector( 'head' ) || d.body || d.documentElement,
+              css_style = d.createElement( 'style' ),
+              css_rule = d.createTextNode( css_rule_text );
+          
+          css_style.type = 'text/css';
+          css_style.className = SCRIPT_NAME + '-css-rule';
+          
+          if ( css_style.styleSheet ) {
+              css_style.styleSheet.cssText = css_rule.nodeValue;
+          }
+          else {
+              css_style.appendChild( css_rule );
+          }
+          
+          parent.appendChild( css_style );
+      } // end of insert_css()
+      
+      
+      function set_user_css() {
+          var button_selector = '.' + SCRIPT_NAME + 'Button button.btn',
+              css_rule_lines = [
+                  button_selector + '{padding:2px 6px; font-weight:normal; min-height:16px; white-space:nowrap;}'
+              ];
+          
+          {
+              css_rule_lines.push( button_selector + '{font-size: 12px;}' );
+              
+              if ( is_react_twitter() ) {
+                  // Match X's own action bar (font, colour, hover circle)
+                  css_rule_lines.push( '.' + SCRIPT_NAME + 'Button{display:flex; align-items:center; float:none !important;}' );
+                  css_rule_lines.push( button_selector + '{display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:var(--' + SCRIPT_NAME + '-box, 34px); height:var(--' + SCRIPT_NAME + '-box, 34px); min-height:var(--' + SCRIPT_NAME + '-box, 34px); margin:0 !important; padding:0 8px; border:0; border-radius:9999px; background:transparent; color:var(--' + SCRIPT_NAME + '-color, rgb(83, 100, 113)); font-family:TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:13px; font-weight:400; line-height:16px; white-space:nowrap; cursor:pointer; transition:color .2s, background-color .2s; -webkit-font-smoothing:antialiased;}' );
+                  css_rule_lines.push( button_selector + ':not(:has(.' + SCRIPT_NAME + '-label)){width:var(--' + SCRIPT_NAME + '-box, 34px); padding:0;}' );
+                  css_rule_lines.push( button_selector + ' .' + SCRIPT_NAME + '-icon{width:var(--' + SCRIPT_NAME + '-size, 18.75px); height:var(--' + SCRIPT_NAME + '-size, 18.75px); flex:none; fill:currentColor;}' );
+                  css_rule_lines.push( button_selector + ':hover{color:rgb(29, 155, 240); background-color:rgba(29, 155, 240, 0.1);}' );
+                  css_rule_lines.push( button_selector + ':focus{outline:none;}' );
+                  css_rule_lines.push( button_selector + ':focus-visible{outline:2px solid rgba(29, 155, 240, 0.6); outline-offset:-2px;}' );
+                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{color:var(--' + SCRIPT_NAME + '-color, rgb(113, 118, 123));}' );
+                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + ':hover{color:rgb(29, 155, 240);}' );
+                  if ( is_new_x_client() ) {
+                      // new client: x's own colour tokens (follow its theme and accent colour); the values above stay as fallback.
+                      // ':root body' matches the specificity of the body[data-nightmode] rules above, so these win
+                      css_rule_lines.push( ':root body ' + button_selector + '{color:var(--' + SCRIPT_NAME + '-color, var(--x-fg-secondary, rgb(83, 100, 113))); font-family:var(--x-font-sans, ' + FONT_FAMILY + ');}' );
+                      css_rule_lines.push( ':root body ' + button_selector + ':hover{color:var(--x-fg-brand, rgb(29, 155, 240)); background-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 10%, transparent);}' );
+                      css_rule_lines.push( ':root body ' + button_selector + ':focus-visible{outline-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 60%, transparent);}' );
+                  }
+              }
+              else if ( is_react_page() ) {
+                  css_rule_lines.push( button_selector + '{background-image: linear-gradient(rgb(255, 255, 255), rgb(245, 248, 250)); background-color: rgb(245, 248, 250); color: rgb(102, 117, 127); cursor: pointer; display: inline-block; position: relative; border-width: 1px; border-style: solid; border-color: rgb(230, 236, 240); border-radius: 4px;}' );
+                  css_rule_lines.push( button_selector + ':hover {color: rgb(20, 23, 26); background-color: rgb(230, 236, 240); background-image: linear-gradient(rgb(255, 255, 255), rgb(230, 236, 240)); text-decoration: none; border-color: rgb(230, 236, 240);}' );
+                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{background-color: #182430; background-image: none; border: 1px solid #38444d; border-radius: 4px; color: #8899a6; display: inline-block;}' );
+                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + ':hover {color: #fff; text-decoration: none; background-color: #10171e; background-image: none; border-color: #10171e;}' );
+              }
+          }
+          
+          // Image viewer (overlay): the original compact bar, lower case, follows X's dark / light mode
+          var header_selector = '#' + SCRIPT_NAME + '_image_overlay_header',
+              night_header = header_selector + '[data-nightmode="true"]';
+          css_rule_lines.push( header_selector + '{box-sizing:border-box; height:26px; margin:0 !important; padding:6px 0 2px !important; background:#fff !important; color:#000 !important; border-bottom:1px solid silver !important; text-transform:lowercase; overflow:hidden; white-space:nowrap; overscroll-behavior:contain;}' );
+          css_rule_lines.push( night_header + '{background:#1b2836 !important; color:#fff !important; border-bottom-color:#141d26 !important;}' );
+          css_rule_lines.push( header_selector + ' .help-item{user-select:none;}' );
+          css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:rgb(29, 155, 240) !important;}' );
+          css_rule_lines.push( header_selector + ' .' + SCRIPT_NAME + '_close_overlay{color:inherit !important; text-decoration:none !important;}' );
+          if ( is_new_x_client() ) {
+              // new client: same compact bar in x's colours (black / white, no dim blue), hover in the accent colour
+              css_rule_lines.push( night_header + '{background:var(--x-bg-primary, #000) !important; color:var(--x-fg-primary, #fff) !important; border-bottom-color:var(--x-border-normal, #2f3336) !important;}' );
+              css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:var(--x-fg-brand, rgb(29, 155, 240)) !important;}' );
+          }
+          // [c]copied / [c]copy failed: accent / red for the 1.5 s the result shows (after the hover rules, so it wins)
+          css_rule_lines.push( header_selector + ' .help-copy[data-result="done"]{color:' + ( is_new_x_client() ? 'var(--x-fg-brand, rgb(29, 155, 240))' : 'rgb(29, 155, 240)' ) + ' !important;}' );
+          css_rule_lines.push( header_selector + ' .help-copy[data-result="failed"]{color:rgb(244, 33, 46) !important;}' );
+          // [c]copying…: amber while the photo is fetched and encoded; x's yellow on the dark bar, a darker amber that stays readable on the light one
+          css_rule_lines.push( header_selector + ' .help-copy[data-result="busy"]{color:rgb(179, 128, 0) !important;}' );
+          css_rule_lines.push( header_selector + '[data-nightmode="true"] .help-copy[data-result="busy"]{color:rgb(255, 212, 0) !important;}' );
+          css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_container{overscroll-behavior:contain;}' );
+          // carousel viewer (VIEWER_CAROUSEL): the photos sit side by side and the row moves with a transform only
+          // (composited, no layout per frame). '!important' wins over the inline sizes the size modes set.
+          var carousel_selector = '#' + SCRIPT_NAME + '_image_overlay_container.' + SCRIPT_NAME + '_carousel';
+          css_rule_lines.push( carousel_selector + '{overflow:hidden !important; overflow:clip !important;}' );
+          css_rule_lines.push( carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container{display:flex; height:100% !important; transform:translate3d(calc(var(--' + SCRIPT_NAME + '-index, 0) * -100% + var(--' + SCRIPT_NAME + '-drag, 0px)), 0, 0); transition:transform .3s cubic-bezier(.22, .61, .36, 1); will-change:transform; touch-action:pan-y pinch-zoom; user-select:none;}' );
+          css_rule_lines.push( carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container.no-transition{transition:none;}' );
+          css_rule_lines.push( carousel_selector + ' .image-link-container{flex:0 0 100%; box-sizing:border-box; width:100% !important; height:100% !important; min-height:0 !important; margin:0 !important; padding:0 !important; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column;}' );
+          // auto margins centre the photo and, unlike align/justify centring, never cut off one taller than the window
+          css_rule_lines.push( carousel_selector + ' .image-link{flex:none; margin:auto 0;}' );
+          // sizes that can be wider than the window: start at the left edge when wider, so all of the photo can be scrolled to
+          css_rule_lines.push( carousel_selector + ':is([data-image-size="full"], [data-image-size="fit-height"]) .image-link{width:max-content; margin:auto;}' );
+          css_rule_lines.push( '@media (prefers-reduced-motion: reduce){' + carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container{transition:none;}}' );
+          css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_loading{text-transform:lowercase;}' );
+          
+          to_array( d.querySelectorAll( 'style.' + SCRIPT_NAME + '-css-rule' ) ).forEach( function ( old_style_css_rull ) {
+              old_style_css_rull.parentNode.removeChild( old_style_css_rull );
+          } );
+          
+          insert_css( css_rule_lines.join( '\n' ) );
+      
+      } // end of set_user_css()
+      
+      
+      function main() {
+          // 適用する CSS を挿入
+          set_user_css();
+          
+          // 新規に挿入されるツイートの監視開始
+          start_mutation_observer();
+          
+          // 最初に表示されているすべてのツイートをチェック
+          if ( is_valid_url() ) {
+              update_display_mode();
+              check_tweets( d.body );
+          }
+          
+          // キー入力の監視開始
+          start_key_observer();
+          
+          // photo links the normal path didn't wire up (e.g. after x changed its page)
+          start_photo_link_fallback();
+          
+          // マウスの監視開始
+          
+      } // end of main()
+      
+      main();
+      
+  } // end of initialize()
+
+  initialize( user_options );
+
+    } // end of viewer()
+  })());
+
+  // ── drag: photo carousels can be dragged with the mouse ──────────────────
+  // works with the photo viewer on or off; a plain click stays with whoever handles it, the viewer or x.
+  // start_carousel_drag() below is twOpenOriginalImage's code (there it is a setting of the viewer), unchanged except for
+  // its class name and the check for the standalone script: a fix in one goes to the other as it is. the sync marker for
+  // both is the one in viewer.js.
+  // only the new layout has these carousels; on the old one the selector finds nothing.
+  defineModule((() => {
+    return {
+      id: 'drag',
+      name: 'drag photo carousels',
+      hint: 'drag a row of photos in a post with the mouse, like swiping on a phone; new x layout',
+      defaults: {},
+      fields: [],
+      // until 0.4.7 this was a setting of the viewer: whoever had switched it off there stays without it
+      startsOff: () => GM_getValue('viewer', {}).CAROUSEL_DRAG === false,
+      start() {
+        GM_addStyle('html.xt-drag-active, html.xt-drag-active * { cursor: grabbing !important; user-select: none !important; }');
+        start_carousel_drag(window, document);
+      },
+    };
+
+      // the standalone twOpenOriginalImage drags carousels itself. its page flag may also be our own viewer's, which marks it
+      function standalone_runs() {
+          return !! document.querySelector( '#twOpenOriginalImage_touched:not([data-xtweaks])' );
+      } // end of standalone_runs()
+
+      function start_carousel_drag( w, d ) {
           // new x layout: drag a multi-photo carousel with the mouse like scrolling a page (touch already swipes).
           // the carousel follows the mouse 1:1. with x's scroll snap, letting go eases straight to the photo nearest to
           // where the fling would land, in one motion that starts at the fling's speed; without snap a fling glides on,
@@ -7383,7 +7618,7 @@
           d.addEventListener( 'mousedown', function ( event ) {
               const stopped = stop_glide( false );
 
-              if ( ( ! OPTIONS.CAROUSEL_DRAG ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
+              if ( standalone_runs() || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
                   if ( stopped ) {
                       release_scroller( stopped.scroller );
                   }
@@ -7418,7 +7653,7 @@
                   // both are off while dragging and gliding, and handed back once it rests on a photo.
                   scroller.style.scrollSnapType = 'none';
                   scroller.style.scrollBehavior = 'auto';
-                  d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
+                  d.documentElement.classList.add( 'xt-drag-active' );
               } // end of begin_drag()
 
               function on_move( event ) {
@@ -7447,7 +7682,7 @@
                       }
                       return;
                   }
-                  d.documentElement.classList.remove( SCRIPT_NAME + '_carousel_dragging' );
+                  d.documentElement.classList.remove( 'xt-drag-active' );
 
                   // the click that ends a drag is not a photo click
                   const swallow_click = ( event ) => {
@@ -7487,212 +7722,6 @@
               stop_glide( true );
           }, { capture : true, passive : true } );
       } // end of start_carousel_drag()
-      
-      
-      function start_key_observer() {
-          function is_valid( active_element ) {
-              // no shortcuts while typing: any editable text, search box, text field or drop-down
-              if ( ( ! active_element ) || active_element.isContentEditable || active_element.matches( 'textarea, select, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"], [type="image"])' ) ) {
-                  return false;
-              }
-              return true;
-          } // end of is_valid()
-          
-          add_event( d.body, 'keypress', function ( event ) {
-              var active_element = d.activeElement;
-              
-              if ( ! is_valid( active_element ) ) {
-                  return;
-              }
-              
-              var key_code = event.which;
-              
-              switch ( key_code ) {
-                  default :
-                      var image_overlay_container = get_visible_overlay_container();
-                      
-                      if ( ! image_overlay_container ) {
-                          break;
-                      }
-                      
-                      if (
-                          ( 65 <= key_code && key_code <= 90 ) || // [A-Z]
-                          ( 97 <= key_code && key_code <= 122 ) || // [a-z]
-                          ( 48 <= key_code && key_code <= 57 ) || // [0-9]
-                          ( 44 <= key_code && key_code <= 47 ) || // [,\-./]
-                          ( 60 <= key_code && key_code <= 63 ) // [<=>?]
-                      ) {
-                          // オーバーレイ表示中は、標準のショートカットキーを無効化
-                          event.stopPropagation();
-                          event.preventDefault();
-                      }
-                      break;
-              }
-          } );
-          
-          add_event( d.body, 'keydown', function ( event ) {
-              var active_element = d.activeElement;
-              
-              if ( ( ! is_valid( active_element ) ) || event.ctrlKey || event.metaKey || event.altKey ) {
-                  return; // ctrl / cmd / alt + key belongs to the browser and x (e.g. ctrl+v paste)
-              }
-              
-              var key_code = event.keyCode;
-              
-              switch ( key_code ) {
-                  case OPTIONS.KEYCODE_DISPLAY_IMAGES :
-                      return view_images_on_keypress( event );
-                  
-                  case OPTIONS.KEYCODE_CLOSE_OVERLAY :
-                      return close_overlay_on_keypress( event );
-                  
-                  default :
-                      if ( check_overlay_key_event( key_code, event ) ) {
-                          return false;
-                      }
-                      break;
-              }
-          } );
-          
-      } // end of start_key_observer()
-      
-      
-      
-      
-      function insert_css( css_rule_text ) {
-          var parent = d.querySelector( 'head' ) || d.body || d.documentElement,
-              css_style = d.createElement( 'style' ),
-              css_rule = d.createTextNode( css_rule_text );
-          
-          css_style.type = 'text/css';
-          css_style.className = SCRIPT_NAME + '-css-rule';
-          
-          if ( css_style.styleSheet ) {
-              css_style.styleSheet.cssText = css_rule.nodeValue;
-          }
-          else {
-              css_style.appendChild( css_rule );
-          }
-          
-          parent.appendChild( css_style );
-      } // end of insert_css()
-      
-      
-      function set_user_css() {
-          var button_selector = '.' + SCRIPT_NAME + 'Button button.btn',
-              css_rule_lines = [
-                  button_selector + '{padding:2px 6px; font-weight:normal; min-height:16px; white-space:nowrap;}'
-              ];
-          
-          {
-              css_rule_lines.push( button_selector + '{font-size: 12px;}' );
-              
-              if ( is_react_twitter() ) {
-                  // Match X's own action bar (font, colour, hover circle)
-                  css_rule_lines.push( '.' + SCRIPT_NAME + 'Button{display:flex; align-items:center; float:none !important;}' );
-                  css_rule_lines.push( button_selector + '{display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:var(--' + SCRIPT_NAME + '-box, 34px); height:var(--' + SCRIPT_NAME + '-box, 34px); min-height:var(--' + SCRIPT_NAME + '-box, 34px); margin:0 !important; padding:0 8px; border:0; border-radius:9999px; background:transparent; color:var(--' + SCRIPT_NAME + '-color, rgb(83, 100, 113)); font-family:TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:13px; font-weight:400; line-height:16px; white-space:nowrap; cursor:pointer; transition:color .2s, background-color .2s; -webkit-font-smoothing:antialiased;}' );
-                  css_rule_lines.push( button_selector + ':not(:has(.' + SCRIPT_NAME + '-label)){width:var(--' + SCRIPT_NAME + '-box, 34px); padding:0;}' );
-                  css_rule_lines.push( button_selector + ' .' + SCRIPT_NAME + '-icon{width:var(--' + SCRIPT_NAME + '-size, 18.75px); height:var(--' + SCRIPT_NAME + '-size, 18.75px); flex:none; fill:currentColor;}' );
-                  css_rule_lines.push( button_selector + ':hover{color:rgb(29, 155, 240); background-color:rgba(29, 155, 240, 0.1);}' );
-                  css_rule_lines.push( button_selector + ':focus{outline:none;}' );
-                  css_rule_lines.push( button_selector + ':focus-visible{outline:2px solid rgba(29, 155, 240, 0.6); outline-offset:-2px;}' );
-                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{color:var(--' + SCRIPT_NAME + '-color, rgb(113, 118, 123));}' );
-                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + ':hover{color:rgb(29, 155, 240);}' );
-                  if ( is_new_x_client() ) {
-                      // new client: x's own colour tokens (follow its theme and accent colour); the values above stay as fallback.
-                      // ':root body' matches the specificity of the body[data-nightmode] rules above, so these win
-                      css_rule_lines.push( ':root body ' + button_selector + '{color:var(--' + SCRIPT_NAME + '-color, var(--x-fg-secondary, rgb(83, 100, 113))); font-family:var(--x-font-sans, ' + FONT_FAMILY + ');}' );
-                      css_rule_lines.push( ':root body ' + button_selector + ':hover{color:var(--x-fg-brand, rgb(29, 155, 240)); background-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 10%, transparent);}' );
-                      css_rule_lines.push( ':root body ' + button_selector + ':focus-visible{outline-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 60%, transparent);}' );
-                  }
-              }
-              else if ( is_react_page() ) {
-                  css_rule_lines.push( button_selector + '{background-image: linear-gradient(rgb(255, 255, 255), rgb(245, 248, 250)); background-color: rgb(245, 248, 250); color: rgb(102, 117, 127); cursor: pointer; display: inline-block; position: relative; border-width: 1px; border-style: solid; border-color: rgb(230, 236, 240); border-radius: 4px;}' );
-                  css_rule_lines.push( button_selector + ':hover {color: rgb(20, 23, 26); background-color: rgb(230, 236, 240); background-image: linear-gradient(rgb(255, 255, 255), rgb(230, 236, 240)); text-decoration: none; border-color: rgb(230, 236, 240);}' );
-                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{background-color: #182430; background-image: none; border: 1px solid #38444d; border-radius: 4px; color: #8899a6; display: inline-block;}' );
-                  css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + ':hover {color: #fff; text-decoration: none; background-color: #10171e; background-image: none; border-color: #10171e;}' );
-              }
-          }
-          
-          // Image viewer (overlay): the original compact bar, lower case, follows X's dark / light mode
-          var header_selector = '#' + SCRIPT_NAME + '_image_overlay_header',
-              night_header = header_selector + '[data-nightmode="true"]';
-          css_rule_lines.push( header_selector + '{box-sizing:border-box; height:26px; margin:0 !important; padding:6px 0 2px !important; background:#fff !important; color:#000 !important; border-bottom:1px solid silver !important; text-transform:lowercase; overflow:hidden; white-space:nowrap; overscroll-behavior:contain;}' );
-          css_rule_lines.push( night_header + '{background:#1b2836 !important; color:#fff !important; border-bottom-color:#141d26 !important;}' );
-          css_rule_lines.push( header_selector + ' .help-item{user-select:none;}' );
-          css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:rgb(29, 155, 240) !important;}' );
-          css_rule_lines.push( header_selector + ' .' + SCRIPT_NAME + '_close_overlay{color:inherit !important; text-decoration:none !important;}' );
-          if ( is_new_x_client() ) {
-              // new client: same compact bar in x's colours (black / white, no dim blue), hover in the accent colour
-              css_rule_lines.push( night_header + '{background:var(--x-bg-primary, #000) !important; color:var(--x-fg-primary, #fff) !important; border-bottom-color:var(--x-border-normal, #2f3336) !important;}' );
-              css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:var(--x-fg-brand, rgb(29, 155, 240)) !important;}' );
-          }
-          // while dragging a carousel (new layout)
-          css_rule_lines.push( 'html.' + SCRIPT_NAME + '_carousel_dragging, html.' + SCRIPT_NAME + '_carousel_dragging *{cursor:grabbing !important; user-select:none !important;}' );
-          // [c]copied / [c]copy failed: accent / red for the 1.5 s the result shows (after the hover rules, so it wins)
-          css_rule_lines.push( header_selector + ' .help-copy[data-result="done"]{color:' + ( is_new_x_client() ? 'var(--x-fg-brand, rgb(29, 155, 240))' : 'rgb(29, 155, 240)' ) + ' !important;}' );
-          css_rule_lines.push( header_selector + ' .help-copy[data-result="failed"]{color:rgb(244, 33, 46) !important;}' );
-          // [c]copying…: amber while the photo is fetched and encoded; x's yellow on the dark bar, a darker amber that stays readable on the light one
-          css_rule_lines.push( header_selector + ' .help-copy[data-result="busy"]{color:rgb(179, 128, 0) !important;}' );
-          css_rule_lines.push( header_selector + '[data-nightmode="true"] .help-copy[data-result="busy"]{color:rgb(255, 212, 0) !important;}' );
-          css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_container{overscroll-behavior:contain;}' );
-          // carousel viewer (VIEWER_CAROUSEL): the photos sit side by side and the row moves with a transform only
-          // (composited, no layout per frame). '!important' wins over the inline sizes the size modes set.
-          var carousel_selector = '#' + SCRIPT_NAME + '_image_overlay_container.' + SCRIPT_NAME + '_carousel';
-          css_rule_lines.push( carousel_selector + '{overflow:hidden !important; overflow:clip !important;}' );
-          css_rule_lines.push( carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container{display:flex; height:100% !important; transform:translate3d(calc(var(--' + SCRIPT_NAME + '-index, 0) * -100% + var(--' + SCRIPT_NAME + '-drag, 0px)), 0, 0); transition:transform .3s cubic-bezier(.22, .61, .36, 1); will-change:transform; touch-action:pan-y pinch-zoom; user-select:none;}' );
-          css_rule_lines.push( carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container.no-transition{transition:none;}' );
-          css_rule_lines.push( carousel_selector + ' .image-link-container{flex:0 0 100%; box-sizing:border-box; width:100% !important; height:100% !important; min-height:0 !important; margin:0 !important; padding:0 !important; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column;}' );
-          // auto margins centre the photo and, unlike align/justify centring, never cut off one taller than the window
-          css_rule_lines.push( carousel_selector + ' .image-link{flex:none; margin:auto 0;}' );
-          // sizes that can be wider than the window: start at the left edge when wider, so all of the photo can be scrolled to
-          css_rule_lines.push( carousel_selector + ':is([data-image-size="full"], [data-image-size="fit-height"]) .image-link{width:max-content; margin:auto;}' );
-          css_rule_lines.push( '@media (prefers-reduced-motion: reduce){' + carousel_selector + ' > .' + SCRIPT_NAME + '_image_overlay_image_container{transition:none;}}' );
-          css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_loading{text-transform:lowercase;}' );
-          
-          to_array( d.querySelectorAll( 'style.' + SCRIPT_NAME + '-css-rule' ) ).forEach( function ( old_style_css_rull ) {
-              old_style_css_rull.parentNode.removeChild( old_style_css_rull );
-          } );
-          
-          insert_css( css_rule_lines.join( '\n' ) );
-      
-      } // end of set_user_css()
-      
-      
-      function main() {
-          // 適用する CSS を挿入
-          set_user_css();
-          
-          // 新規に挿入されるツイートの監視開始
-          start_mutation_observer();
-          
-          // 最初に表示されているすべてのツイートをチェック
-          if ( is_valid_url() ) {
-              update_display_mode();
-              check_tweets( d.body );
-          }
-          
-          // キー入力の監視開始
-          start_key_observer();
-          
-          // photo links the normal path didn't wire up (e.g. after x changed its page)
-          start_photo_link_fallback();
-          
-          if ( is_new_x_client() ) {
-              start_carousel_drag();
-          }
-          
-          // マウスの監視開始
-          
-      } // end of main()
-      
-      main();
-      
-  } // end of initialize()
-
-  initialize( user_options );
-
-    } // end of viewer()
   })());
 
   // ── volume: the mouse wheel over a video's volume control changes the volume ─

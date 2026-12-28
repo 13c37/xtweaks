@@ -37,13 +37,14 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - a module without a single script (volume, filter) lives only here and has no sync marker.
 - each module stays a faithful port of its single script; how fixes move between them: [fixes between xtweaks and the single scripts](#fixes-between-xtweaks-and-the-single-scripts).
 - a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …, for the viewer the `#twOpenOriginalImage_touched` element) and sets it itself, so whichever runs first wins.
-- the viewer module is twOpenOriginalImage's code unchanged inside `viewer()`; only its settings moved into the shared panel. copy fixes between the two as they are, in the single script's style.
+- the viewer module is twOpenOriginalImage's code unchanged inside `viewer()`; only its settings moved into the shared panel, and its `start_carousel_drag()` into the drag module (`src/modules/drag.js`), so dragging works without the viewer. copy fixes between the two as they are, in the single script's style.
 
 ### fixes between xtweaks and the single scripts
 
 - a fix in a single script is ported in the same round: to its module (`src/modules/<id>.js`), or to `src/core.js` when it touches the shared settings panel (theme, toast, `13c37:settings-open`). its own pr here, its own `@version` bump and changelog line, and the single script's new check in `tests/<module>/`.
 - the other way round too: a fix made here that applies to a single script goes there in the same round, with its own version bump; a panel fix in core goes to all three.
 - the viewer is copied as is, in the single script's style (see above); embed and save keep the single script's logic inside the module shape, so port the change, not the whole file.
+- drag has no marker of its own: its code comes from twOpenOriginalImage too, so the viewer's marker covers both. a carousel drag fix there is ported to `src/modules/drag.js`.
 - each module's top comment ends with `in sync with <script> <version>`: set it to the single script's `@version` in the port pr. single-script releases without anything to port (only its own header, menu or settings window) still move the marker, in a `docs:` pr without a version bump.
 - the weekly live canary (see tests) fails when a single script's `@version` is ahead of its marker.
 

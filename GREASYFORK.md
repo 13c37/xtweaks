@@ -1,4 +1,4 @@
-**five tweaks for x (twitter) in one script, each with its own switch.** works on the new x layout (x-web) and the old one.
+**six tweaks for x (twitter) in one script, each with its own switch.** works on the new x layout (x-web) and the old one.
 
 <img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo-phone.webp" width="640" alt="demo: click through a long row of photos on x, then drag it with the mouse to the last one, a black cat. on a video the volume slider is always too loud or too quiet, the mouse wheel sets it right">
 
@@ -8,7 +8,9 @@
 - **click a photo**: every photo of the post in original size, one below the other
 - **j** / **k**: next, previous
 - **s**: size · **d**: download · **z**: zip · **c**: copy as png · **b**: background · **esc**: close
-- photo carousels can be dragged with the mouse
+
+### drag photo carousels
+- drag a row of photos in a post with the mouse, like swiping on a phone. works with the photo viewer on or off, new layout only
 
 ### download button
 - **one click** per post with media: photos in original quality, videos in the highest bitrate, gifs as real `.gif` or x's `.mp4`

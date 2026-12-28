@@ -465,10 +465,82 @@ async def new_carousel_settings(p):
     got=await drag(pg,-100,1,fling=True); a=await active(pg)
     check('L33 reduced motion: a fling does not glide, the carousel snaps to a photo at once', abs(got)<=300 and a[1]==0 and await ev(pg,f"()=>{sc}.style.scrollSnapType")=='', (got,a))
     await b.close()
-    b,ctx,pg,st=await setup(p,cfg_query(CAROUSEL_DRAG=False),**new)
+
+# dragging is a tweak of its own (src/modules/drag.js): it works without the viewer, and the viewer without it
+def mods(**on): return '?mods='+urllib.parse.quote(json.dumps(on))
+SWITCHES = "()=>['viewer','drag'].map(k=>document.querySelector(`[data-key=${k}]`).checked)"
+async def click_photo(pg, n):
+    await ev(pg,'()=>{__nav.length=0}')
+    await pg.click(f'#t1010 .overflow-x-auto > :nth-child({n})'); await pg.wait_for_timeout(500)
+    return await viewer_open(pg), await ev(pg,'__nav')
+
+@section
+async def drag_switches(p):
+    # the click after a drag: x's own (its photo link) without the viewer, the viewer's with it
+    x_click=(False,['/cara/status/1010/photo/3']); viewer_click=(True,[])
+    for q,name,drags_,click in [
+        (mods(viewer=False),'viewer off, dragging on',True,x_click),
+        (mods(viewer=True,drag=True),'both on',True,viewer_click),
+        (mods(drag=False),'viewer on, dragging off',False,viewer_click),
+        (mods(viewer=False,drag=False),'both off',False,x_click)]:
+        b,ctx,pg,st=await setup(p,q,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        got=await drag(pg,-300); after=(await viewer_open(pg),await ev(pg,'__nav'))
+        if drags_: check(f'DR1 {name}: the drag moves the carousel, no viewer, x gets no click', abs(got-300)<=1 and after==(False,[]), (got,after))
+        else: check(f'DR1 {name}: the mouse does not move the carousel', got==0, got)
+        if await viewer_open(pg): await close_viewer(pg)
+        got=await click_photo(pg,3)
+        check(f'DR2 {name}: a click goes to '+('the viewer' if click[0] else 'x'), got==click, got)
+        check(f'DR3 {name}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+    b,ctx,pg,st=await setup(p,mods(viewer=False),**new)
+    await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+    got=await drag(pg,-100,fling=True)
+    check('DR4 viewer off: a fling glides on past the mouse', got>120, got)
+    box=await pg.locator('#t1010 .overflow-x-auto').bounding_box(); x0=box['x']+200; y0=box['y']+box['height']/2
+    cur="()=>[getComputedStyle(document.body).cursor,document.documentElement.className]"
+    await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0-50,y0,steps=5); during=await ev(pg,cur)
+    await pg.mouse.up(); await rest(pg); after=await ev(pg,cur)
+    check('DR5 viewer off: the grabbing cursor shows while dragging only', during==['grabbing','xt-drag-active'] and after==['auto',''], (during,after))
+    await b.close()
+
+@section
+async def drag_standalone(p):
+    # the standalone script drags carousels itself (here only its page flag runs, so nothing moves)
+    for q in ['?standalone=1',mods(viewer=False)+'&standalone=1']:
+        b,ctx,pg,st=await setup(p,q,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        got=await drag(pg,-300)
+        check(f"DR6 the standalone twOpenOriginalImage running too{', viewer off' if 'mods' in q else ''}: dragging is left to it", got==0 and not st['errs'], (got,st['errs'][:1]))
+        await b.close()
+
+@section
+async def drag_migration(p):
+    # until 0.4.7 dragging was the viewer's setting CAROUSEL_DRAG; its choice becomes the tweak's switch, once
+    old=lambda cfg,sw=None: '?cfg='+urllib.parse.quote(json.dumps(cfg))+('&mods='+urllib.parse.quote(json.dumps(sw)) if sw is not None else '')
+    all_on={'embed':True,'save':True,'viewer':True,'volume':True,'filter':True}
+    for q,name,want in [
+        ('','nothing stored',[True,True]),
+        (old({'CAROUSEL_DRAG':False}),'dragging off, no switches stored',[True,False]),
+        (old({'CAROUSEL_DRAG':False},all_on),'dragging off',[True,False]),
+        (old({'CAROUSEL_DRAG':False},{**all_on,'viewer':False}),'dragging off, viewer off',[False,False]),
+        (old({'CAROUSEL_DRAG':True},{**all_on,'viewer':False}),'dragging on, viewer off',[False,True]),
+        (old({'BUTTON_TEXT':'x'},{'viewer':False}),'dragging never stored, viewer off',[False,True]),
+        (old({'CAROUSEL_DRAG':False},{'drag':True}),'switched on again since',[True,True])]:
+        b,ctx,pg,st=await setup(p,q,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        got=await drag(pg,-300)
+        await ev(pg,'()=>__menu[0].f()'); sw=await ev(pg,SWITCHES)
+        check(f'DR7 update from 0.4.7, {name}: '+('drags' if want[1] else 'stays off'), sw==want and (got>0)==want[1] and not st['errs'], (sw,got,st['errs'][:1]))
+        await b.close()
+    b,ctx,pg,st=await setup(p,old({'CAROUSEL_DRAG':False},{**all_on,'volume':False}),**new)
+    kept=await ev(pg,"()=>JSON.parse(localStorage.getItem('gm:modules'))")
+    check('DR8 update: the other switches keep their value', kept=={**all_on,'volume':False,'drag':False}, kept)
+    await ev(pg,'()=>__menu[0].f()'); await pg.click('[data-key=drag]'); await pg.click('.xt-panel .xt-x')
+    await pg.reload(); await started(pg)
     await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
     got=await drag(pg,-300)
-    check('L18 drag setting off: the mouse does not move the carousel', got==0 and not await viewer_open(pg), got)
+    check('DR9 update: switched on in the panel, it stays on after a reload', abs(got-300)<=1, got)
     await b.close()
 
 @section
@@ -886,7 +958,7 @@ async def settings_panel(p):
       const keys=[...sec.querySelectorAll('[data-key^="viewer."]')].map(e=>e.dataset.key.slice(7));
       const txt=sec.innerText+[...sec.querySelectorAll('option')].map(o=>o.textContent).join('')+[...sec.querySelectorAll('[placeholder]')].map(e=>e.placeholder).join('');
       return {on:sec.querySelector('[data-key=viewer]').checked, keys, lower:txt===txt.toLowerCase(), font:getComputedStyle(sec).fontFamily.split(',')[0]}}""")
-    check('E2 settings: the viewer has its switch (on) and 18 fields', r['on'] and len(r['keys'])==18 and 'OPERATION' not in r['keys'], r['keys'])
+    check('E2 settings: the viewer has its switch (on) and 17 fields, dragging is not one of them', r['on'] and len(r['keys'])==17 and not {'OPERATION','CAROUSEL_DRAG'}&set(r['keys']), r['keys'])
     check('E3 settings: all viewer text lowercase', r['lower'])
     check('E4 settings: Chirp font', r['font']=='TwitterChirp', r['font'])
     r=await ev(pg,"""()=>{const k=n=>document.querySelector(`[data-key="viewer.${n}"]`),b=k('DISPLAY_ORIGINAL_BUTTONS'),t=k('BUTTON_TEXT'),was=t.disabled;
