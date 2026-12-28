@@ -24,6 +24,8 @@ const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
  * @property {(key: string, input: HTMLElement) => HTMLElement | void} [helper]  extra controls under a field's row
  * @property {(settings: object) => ({ refresh?: () => void, spots?: () => Spot[] } | void)} start  runs once, if
  *   switched on; without refresh, changed settings apply after reloading x. spots: see watchSpots()
+ * @property {() => boolean} [startsOff]  asked once, before a switch is stored for it: true switches the tweak off (a
+ *   setting that became a tweak of its own keeps the user's choice)
  * @property {boolean} [imagePages]  also runs on photo pages (pbs.twimg.com/media/…)
  */
 /**
@@ -66,6 +68,10 @@ function startModules() {
     store[mod.id] = { ...mod.defaults, ...GM_getValue(mod.id, {}) };
     if (IMAGE_PAGE && !mod.imagePages) continue;
     try {
+      if (enabled[mod.id] === undefined && mod.startsOff?.()) {
+        enabled[mod.id] = false;
+        GM_setValue('modules', { ...enabled });
+      }
       mod.load?.(store[mod.id]);
       if (isOn(mod)) running[mod.id] = mod.start(store[mod.id]) || {};
     } catch (err) {

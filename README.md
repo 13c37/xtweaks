@@ -1,6 +1,6 @@
 # xtweaks
 
-five tweaks for x (twitter) in one userscript. each has its own switch. works on the new x layout (x-web) and the old one.
+six tweaks for x (twitter) in one userscript. each has its own switch. works on the new x layout (x-web) and the old one.
 
 [![greasy fork version](https://img.shields.io/greasyfork/v/610378?label=greasy%20fork)](https://greasyfork.org/en/scripts/610378-xtweaks)
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610378?label=installs)](https://greasyfork.org/en/scripts/610378-xtweaks)
@@ -31,11 +31,12 @@ want only one tweak? the single scripts stay maintained.
 
 <br clear="both">
 
-## the five tweaks
+## the six tweaks
 
 | tweak | what it does |
 |---|---|
-| **photo viewer** | click a photo: every photo of the post in original size, one below the other. photo carousels can be dragged with the mouse. <br>single script: [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
+| **photo viewer** | click a photo: every photo of the post in original size, one below the other. <br>single script: [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
+| **drag photo carousels** | drag a row of photos in a post with the mouse, like swiping on a phone. works with the photo viewer on or off. new layout. <br>also in [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) |
 | **download button** | one click in the post or the media viewer: photos in original quality, videos in the highest bitrate, gifs as real `.gif` or the original `.mp4`. quoted posts included, file names by your own template. <br>single script: [xsave](https://github.com/13c37/xsave) |
 | **embed links** | share, then **copy embed link**, or <kbd>ctrl</kbd> <kbd>c</kbd> on a focused post: copies a `vxtwitter.com` link, so the post shows up in discord, telegram and co. other domains: fixupx.com, o.fixupx.com or your own. a star on gifs copies just the gif. <br>single script: [xembed](https://github.com/13c37/xembed) |
 | **wheel on volume** | scroll over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step. anywhere else the wheel scrolls as usual. |
@@ -108,7 +109,6 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 | setting | default | what it does |
 |---|---|---|
 | clicking a photo opens the original | on | off: x's own photo view; the post button and <kbd>v</kbd> still open the viewer |
-| drag photo carousels with the mouse | on | new layout: drag a carousel like a page |
 | click / alt + click / shift + click | all on one page / one per page / download selected | what each click does: all images on one page, one image per page, download selected image, download all images, download as zip, do nothing (not for a plain click) |
 | open in overlay (same tab) | on | off: opens a new tab |
 | load timeline photos in original size | off | sharper timeline photos, more data |
@@ -119,6 +119,10 @@ under *where* you choose where a photo click opens the viewer: timeline, post pa
 | auto-hide the download button in the overlay | on | the download bar over each photo fades out until the mouse is over it |
 | single downloads use zip file names | on | `user-id-img1.jpg` like inside the zip |
 | drop “-orig” from file names | off | |
+
+### drag photo carousels
+
+drag a row of photos in a post with the mouse: it follows the mouse, glides on after a flick and rests on a photo. a plain click still opens the photo, in the photo viewer or, with that switched off, in x's own view. new layout only. it has no settings beyond its switch.
 
 ### wheel on volume
 
@@ -158,6 +162,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`. a line ending in *x may have changed its page* names the tweak that needs a fix: please open an issue with it.
 
 ## changelog
+
+### 0.5.0
+
+- dragging photo carousels with the mouse is now a tweak of its own with its own switch, **drag photo carousels**, and works with the photo viewer switched off too. if you had switched it off in the viewer's settings, it stays off
 
 ### 0.4.7
 
