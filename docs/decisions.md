@@ -1,5 +1,15 @@
 # decisions
 
+## principles
+
+what the decisions below have in common, as a guide for new ones. a specific decision below wins over a principle; a case no principle covers goes to the maintainer.
+
+1. **build on x's own controls.** a feature sits at the x control it belongs to and copies x's look, and everything of x's keeps working as if the script weren't there. (proof: [x-ui-rules.md](x-ui-rules.md) 1, 3, 7 and 9; volume steps x's own slider)
+2. **touch as little as possible; when in doubt, do nothing.** no extra requests, no changed data, no actions on the account. (proof: the filter hides in the dom only and shows a post when in doubt; country and account-age filters rejected)
+3. **prefer the plain construction.** no dependency, extra code or rewrite for a rare case or for tidiness alone. (proof: no bundler; module switches need a reload; the viewer keeps its own names)
+4. **nothing a user has set up may break.** tweaks don't take each other down; updates keep saved settings and don't push new behaviour on people. (proof: isolated modules; storage per module; every filter off by default)
+5. **show the true state of the user's action at once.** "failed" only after a real attempt failed. (proof: [x-ui-rules.md](x-ui-rules.md) 4; failed downloads are named)
+
 ## decisions
 
 - **one suite next to the single scripts.** xtweaks bundles the tweaks for people who want all of them; xembed, xsave and twOpenOriginalImage stay maintained on github and greasy fork for people who want just one. their listings get a short "also part of xtweaks" note, not a "moved" one.
