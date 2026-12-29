@@ -41,6 +41,8 @@ what the decisions below have in common, as a guide for new ones. a specific dec
 - **self-check: the script says when x moved something** (0.4.6). a module that no longer finds its spot does nothing and throws nothing, so it went unnoticed. `watchSpots()` in the core asks each running module for its spots every 5 seconds and writes one console line when a spot is missing three times in a row although at least three of its places are there. `start()` returns the spots, so they use the module's own selectors and a module that is off or idle has none.
   - only on the home feed and post pages: lists of notifications, media or bookmarks may have posts without photos, buttons or rows.
   - it stays quiet when in doubt: a missed change is better than a false alarm. so it doesn't see a change that hits only some posts, one that takes away the posts or photos themselves, or the share menu's own rows.
+  - filter, new layout (0.5.2): it also looks for x's data behind the posts, with the filter's own reader. one readable post on the page is enough, so posts without data are no alarm. a missing account counts only on the home feed (logged-out visitors see post pages); text, and blue checks with follows, only when a filter that is on needs them.
+  - not checked there: ads, reposts and labels. most posts don't have those fields, so a renamed one looks like a post without it. the old layout isn't either: posts loaded before a filter was switched on have no data until a reload.
   - volume has no spot: x only adds the slider while the pointer is over the mute button.
   - console only: no message on the page, no setting, nothing sent. xtweaks only, the single scripts have no core to put it in.
 

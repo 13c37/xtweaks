@@ -30,7 +30,8 @@ const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
  */
 /**
  * something a module must find on x's pages to work
- * @typedef {[message: string, place: string, found: () => boolean]} Spot  place: selector of what has the spot in it
+ * @typedef {[message: string, place: string, found: () => boolean | null]} Spot  place: selector of what has the spot in it;
+ *   found: null when this page can't tell
  */
 /** @type {Module[]} */
 const MODULES = [];
@@ -98,8 +99,9 @@ function watchSpots() {
       for (const [message, place, found] of running[mod.id]?.spots?.() || []) {
         const key = `${mod.id}: ${message}`;
         if (settled.has(key)) continue;
-        if (!PAGES.test(location.pathname) || document.querySelectorAll(place).length < PLACES) misses.delete(key);
-        else if (found()) settled.add(key);
+        const there = PAGES.test(location.pathname) && document.querySelectorAll(place).length >= PLACES ? found() : null;
+        if (there === null) misses.delete(key);
+        else if (there) settled.add(key);
         else {
           misses.set(key, (misses.get(key) || 0) + 1);
           if (misses.get(key) < TIMES) continue;

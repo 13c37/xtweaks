@@ -2,7 +2,10 @@
 <!-- a post list with photos, built like x's: x-web (?layout=new) or the old layout (?layout=old, #react-root).
      ?break=like,share,photo,row renames what a module looks for, as if x had changed its page; ?posts=<n> sets how many
      posts there are, ?photos=quote,video,ad,article shows other images than a post's own photo (the same kind of url, but no
-     photo link; as on x.com 2026-12-24); window.__render(break, posts) draws the list again. -->
+     photo link; as on x.com 2026-12-24). x-web keeps the posts in a relay store behind react fibers, as in
+     tests/filter/fixture_new.html: ?break=fiber,store,entry,author,viewer,text,blue,follow renames a part of that,
+     ?nodata=<n> leaves the first n posts without data, ?mine makes every post the viewer's own, ?loggedout has no viewer,
+     ?notes makes every post a long one. window.__render(break, posts) draws the list again. -->
 <html lang="en"><head><meta charset="utf-8"><style>
 body { margin: 0; font: 14px sans-serif; }
 img { width: 100px; height: 60px; background: #333; }
@@ -14,6 +17,30 @@ const old = Q.get('layout') === 'old';
 if (old) document.getElementById('root').id = 'react-root';
 if (Q.has('standalone')) document.documentElement.append(Object.assign(document.createElement('b'), { id: 'twOpenOriginalImage_touched' }));
 const icon = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h18v18H3z"/></svg>';
+/** the posts' data as x-web holds it, on the rows just drawn */
+function addData(is) {
+  const records = new Map();
+  const put = (id, fields) => (records.set(id, { __id: id, ...fields }), { __ref: id });
+  const user = (id, handle) => put(`user:${id}`, { rest_id: id, [is('author') ? 'about' : 'core']: put(`core:${id}`, { screen_name: handle, name: handle }),
+    verification: put(`ver:${id}`, { [is('blue') ? 'blue' : 'is_blue_verified']: false }),
+    relationship_perspectives: put(`rel:${id}`, id === '1' ? {} : { [is('follow') ? 'follows' : 'following']: false }) });
+  const me = user('1', 'me');
+  if (!Q.has('loggedout')) put(is('viewer') ? 'client:root:me' : 'client:root:viewer', { user_results: put('viewer:user', { result: me }) });
+  const store = { getSource: () => records };
+  const provider = { memoizedProps: { value: { [is('store') ? 'getData' : 'getStore']: () => store } }, return: null };
+  const key = is('fiber') ? '__other$x' : '__reactFiber$x';
+  document.querySelectorAll('li').forEach((li, i) => {
+    const id = String(1000 + i);
+    li.firstElementChild[key] = { memoizedProps: {}, return: provider };
+    const entry = i >= Number(Q.get('nodata')) && { [is('entry') ? 'post' : 'timelineTweet']: { __id: `timeline:${id}` } };
+    li.querySelector('article')[key] = { memoizedProps: entry || {}, return: { memoizedProps: null, stateNode: li, return: provider } };
+    if (!entry) return;
+    const note = Q.has('notes') && put(`note:${id}`, { note_tweet_results: put(`note2:${id}`, { result: put(`note3:${id}`, { text: 'secret long text' }) }) });
+    const post = put(`tweet:${id}`, { __typename: 'Tweet', rest_id: id, core: put(`by:${id}`, { user_results: put(`by2:${id}`, { result: Q.has('mine') ? me : user('2', 'someone') }) }),
+      details: put(`details:${id}`, { [is('text') ? 'body' : 'full_text']: 'secret text' }), note_tweet: note || null });
+    put(`timeline:${id}`, { __typename: 'TimelineTweet', tweet_results: put(`result:${id}`, { result: post }) });
+  });
+}
 window.__render = (broken = '', posts = 5) => {
   const is = (part) => broken.split(',').includes(part);
   const like = is('like') ? 'love' : 'like';
@@ -37,6 +64,7 @@ window.__render = (broken = '', posts = 5) => {
       <div data-engagement-action="${like}"><button>${icon}</button></div><button${is('share') ? '' : ' data-engagement-action="share"'}>${icon}</button></div></article></div></li>`;
   });
   document.getElementById(old ? 'react-root' : 'root').innerHTML = old ? list.join('') : `<ul>${list.join('')}</ul>`;
+  if (!old) addData(is);
 };
 window.__render(Q.get('break') || '', Number(Q.get('posts') ?? 5));
 </script></body></html>
