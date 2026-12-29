@@ -9,6 +9,7 @@ stand-ins (jszip and FileSaver too, which the manager loads from @require). Buil
     python tests/viewer/suite.py         # tests ../../xtweaks.user.js
     python tests/viewer/suite.py path/to/other.user.js
     python tests/viewer/suite.py --part 2/4     # only every 4th section, starting with the 2nd (ci runs the parts side by side)
+    python tests/viewer/suite.py --only carousel,old_post     # only the named sections (tests/faults.js)
 """
 import argparse, asyncio, base64, json, os, re, sys, time, urllib.parse
 from pathlib import Path
@@ -19,6 +20,7 @@ CACHE = BASE / '.cache'
 ARGS = argparse.ArgumentParser()
 ARGS.add_argument('script', nargs='?', default=BASE.parent.parent / 'xtweaks.user.js')
 ARGS.add_argument('--part', default='1/1')
+ARGS.add_argument('--only', default='')
 ARGS = ARGS.parse_args()
 SCRIPT = Path(ARGS.script).resolve()
 DELAY = 0.4                 # simulated download time per full-size photo
@@ -1036,6 +1038,10 @@ async def main():
   part, parts = map(int, ARGS.part.split('/'))
   if not 1 <= part <= parts: sys.exit(f'--part {ARGS.part}: no such part')
   sections = SECTIONS[part-1::parts]
+  if ARGS.only:
+    only = ARGS.only.split(',')
+    if unknown := set(only) - {run.__name__ for run in SECTIONS}: sys.exit(f'--only: no section {", ".join(sorted(unknown))}')
+    sections = [run for run in SECTIONS if run.__name__ in only]
   async with async_playwright() as p:
     for run in sections:
       t=time.time(); await run(p); print(f'---- {run.__name__}: {time.time()-t:.1f}s', flush=True)
