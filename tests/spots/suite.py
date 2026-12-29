@@ -4,11 +4,12 @@ Runs the userscript in headless Chromium on a simulated post list (fixture.html)
 the old one (?layout=old), with the spots the modules need in place or renamed (?break=…). The page's clock is
 playwright's, so a minute passes at once. The userscript manager's GM_* functions are stand-ins; no real x traffic.
 Build first: node build.js
+Without an argument it also builds the single scripts (xsave, xembed) and checks what the core does differently in them.
 
     pip install -r tests/requirements.txt && python -m playwright install chromium
     python tests/spots/suite.py
 """
-import asyncio, json, os, sys, urllib.parse
+import asyncio, json, os, subprocess, sys, tempfile, urllib.parse
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -27,7 +28,8 @@ SHIMS = r"""(() => {
   window.unsafeWindow = window;
   window.GM_getValue = (k, d) => store[k] ?? d;
   window.GM_setValue = (k, v) => { store[k] = v; };
-  window.GM_registerMenuCommand = () => {};
+  window.__store = store;
+  window.GM_registerMenuCommand = (name, fn) => { window.__menu = fn; };
   window.GM_setClipboard = () => {};
   window.GM_xmlhttpRequest = (o) => { fetch('/__gm?' + o.url); };
   window.GM_addStyle = (css) => {
@@ -60,7 +62,7 @@ POST_PAGE = '/someone/status/1000'
 def line(part, layout):
     return f'[xtweaks] TEST: {(LINES | DATA).get(part, part)} ({layout} layout). x may have changed its page'
 
-async def page(b, layout, query='', path='/home', store=FILTER):
+async def page(b, layout, query='', path='/home', store=FILTER, script=SCRIPT, tag='[xtweaks]'):
     """the fixture right after loading: (page, the script's lines, requests since loading, page errors)"""
     ctx = await b.new_context(viewport={'width': 1000, 'height': 700})
     html = (BASE / 'fixture.html').read_text(encoding='utf-8')
@@ -71,10 +73,10 @@ async def page(b, layout, query='', path='/home', store=FILTER):
     # before the userscript, or its timer runs on the real clock
     await ctx.clock.install()
     await ctx.add_init_script(SHIMS)
-    await ctx.add_init_script(path=SCRIPT)
+    await ctx.add_init_script(path=script)
     pg = await ctx.new_page()
     lines, requests, errs = [], [], []
-    pg.on('console', lambda m: '[xtweaks]' in m.text and m.type in ('warning', 'error') and lines.append(m.text))
+    pg.on('console', lambda m: tag in m.text and m.type in ('warning', 'error') and lines.append(m.text))
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto(f'https://x.com{path}?layout={layout}&store={urllib.parse.quote(json.dumps(store))}{query}')
     pg.on('request', lambda r: requests.append(r.url))
@@ -200,10 +202,44 @@ async def data_checks(b):
     check('D17 data that comes late: no line', lines == [], lines)
     await pg.context.close()
 
+# single script → its module's spot, that spot's line, a text field of its panel, a stored value for it
+SINGLES = {
+    'xsave': ('like', 'save: no download button on posts with photos', 'save.filename', {'filename': '{id}'}),
+    'xembed': ('share', 'embed: share button not found', 'embed.custom', {'domain': 'custom', 'custom': 'example.com'}),
+}
+
+async def single_checks(b, name, folder):
+    part, text, field, saved = SINGLES[name]
+    script = Path(folder) / f'{name}.user.js'
+    subprocess.run(['node', str(BASE.parent.parent / 'build.js'), name, str(script)], check=True, stdout=subprocess.DEVNULL)
+    kw = {'script': script, 'tag': f'[{name}]', 'store': {'settings': saved}}
+    for layout in ('new', 'old'):
+        for query, want in (('', []), (f'&break={part}', [f'[{name}] TEST: {text} ({layout} layout). x may have changed its page'])):
+            pg, lines, requests, errs = await page(b, layout, query, **kw)
+            await pg.clock.run_for(60000)
+            check(f'G1 {name} {layout}: {part + " renamed: its own line" if query else "nothing renamed: no line"}', lines == want and requests == [] and errs == [], (lines, requests, errs))
+            await pg.context.close()
+
+        # users' settings live under `settings`: read from there, saved there, and nothing else is stored
+        pg, _, _, errs = await page(b, layout, **kw)
+        await pg.evaluate('window.__menu()')
+        el = pg.locator(f'[data-key="{field}"]')
+        key = field.split('.')[1]
+        check(f'G2 {name} {layout}: the panel shows the stored settings', await el.input_value() == saved[key], await el.input_value())
+        check(f'G3 {name} {layout}: its own class names, no module switch', await pg.evaluate(
+            "n => [!!document.querySelector(`.${n}-panel`), !!document.querySelector(`.${n}-head, [class^='xt-']`)]", name) == [True, False])
+        await el.fill('new.example')
+        await pg.clock.run_for(2000)
+        got = await pg.evaluate('window.__store')
+        check(f'G4 {name} {layout}: a change is saved under the same key, nothing else is stored', list(got) == ['settings'] and got['settings'][key] == 'new.example' and errs == [], (got, errs))
+        await pg.context.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
-        await asyncio.gather(*(layout_checks(b, layout) for layout in ('new', 'old')), data_checks(b))
+        with tempfile.TemporaryDirectory() as folder:
+            singles = [] if len(sys.argv) > 1 else [single_checks(b, name, folder) for name in SINGLES]
+            await asyncio.gather(*(layout_checks(b, layout) for layout in ('new', 'old')), data_checks(b), *singles)
         await b.close()
     passed = sum(ok for _, ok in R)
     print(f'{passed}/{len(R)} passed')

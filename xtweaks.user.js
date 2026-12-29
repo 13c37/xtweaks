@@ -37,17 +37,21 @@
 (() => {
   'use strict';
 
+  const APP = { name: 'xtweaks', single: false,
+    icon: 'M15 9.5A5.5 5.5 0 0 0 9.25 4l1.46 1.3a3.83 3.83 0 1 1-5.42 5.4L4 9.26q0-.05 0 0C4 12.29 6.46 15 9.5 15q1.14 0 2.12-.42l.61-.26 5.23 5.22a1.48 1.48 0 0 0 2.08-2.08l-5.22-5.23.26-.61q.41-.99.42-2.12m2 0a8 8 0 0 1-.34 2.24l4.3 4.3a3.47 3.47 0 1 1-4.92 4.92l-4.3-4.3A7.5 7.5 0 0 1 2 9.5C2 8.1 2.5 7 3 6l3.7 3.3a1.83 1.83 0 0 0 2.6-2.6L6 3c1-.5 2.1-1 3.5-1A7.5 7.5 0 0 1 17 9.5' };
+
   // ── core: modules, settings, settings panel, toast ─────────────────────────
+  // APP (written by build.js) says which script this is: xtweaks with every module, or a single script with one.
   // every tweak is a module (src/modules/*.js) that registers itself with defineModule().
   // the core loads each module's settings, starts the switched-on ones (each on its own, so one
   // broken module can't take the others down) and builds one settings panel for all of them.
 
   // a second copy (installed twice, or in two managers) would run every tweak twice
   // (a flag on the page's window: at document-start there is no <html> element yet)
-  if (unsafeWindow.xtweaksLoaded) return;
-  unsafeWindow.xtweaksLoaded = true;
+  if (unsafeWindow[`${APP.name}Loaded`]) return;
+  unsafeWindow[`${APP.name}Loaded`] = true;
 
-  const LOG = '[xtweaks]';
+  const LOG = `[${APP.name}]`;
   const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
 
   /**
@@ -77,7 +81,9 @@
   const defineModule = (mod) => MODULES.push(mod);
 
   const enabled = GM_getValue('modules', {});
-  const isOn = (mod) => enabled[mod.id] !== false;
+  const isOn = (mod) => APP.single || enabled[mod.id] !== false; // a single script has no module switch
+  // single scripts keep the key they had before they were built from here: users' settings live under it
+  const storageKey = (mod) => (APP.single ? 'settings' : mod.id);
   const store = {};
   const running = {};
 
@@ -105,10 +111,10 @@
 
   function startModules() {
     for (const mod of MODULES) {
-      store[mod.id] = { ...mod.defaults, ...GM_getValue(mod.id, {}) };
+      store[mod.id] = { ...mod.defaults, ...GM_getValue(storageKey(mod), {}) };
       if (IMAGE_PAGE && !mod.imagePages) continue;
       try {
-        if (enabled[mod.id] === undefined && mod.startsOff?.()) {
+        if (!APP.single && enabled[mod.id] === undefined && mod.startsOff?.()) {
           enabled[mod.id] = false;
           GM_setValue('modules', { ...enabled });
         }
@@ -178,7 +184,7 @@
     const row = (input, label, hint, className = 'xt-row') =>
       h('label', { className }, h('span', { textContent: label }, hint && h('small', { textContent: hint })), input);
     const section = (mod) => h('section', { className: 'xt-module' },
-      row(control(mod.id, '', 'switch'), mod.name, mod.hint, 'xt-row xt-head'),
+      !APP.single && row(control(mod.id, '', 'switch'), mod.name, mod.hint, 'xt-row xt-head'),
       ...mod.fields.map(([title, rows]) => h('div', { className: 'xt-fields' },
         h('h3', { textContent: title }),
         ...rows.map(([key, label, kind, hint]) => {
@@ -190,7 +196,7 @@
     const value = (input) => (input.type === 'checkbox' ? input.checked : input.value);
     const sync = () => {
       for (const mod of MODULES) {
-        const { '': on, ...fields } = inputs[mod.id];
+        const { '': on = { checked: true }, ...fields } = inputs[mod.id];
         for (const input of Object.values(fields)) input.disabled = !on.checked;
         if (on.checked) mod.sync?.(fields);
       }
@@ -216,7 +222,7 @@
     for (const mod of MODULES) {
       const settings = store[mod.id];
       const before = JSON.stringify(settings);
-      Object.assign(settings, mod.defaults, GM_getValue(mod.id, {}));
+      Object.assign(settings, mod.defaults, GM_getValue(storageKey(mod), {}));
       mod.load?.(settings);
       if (JSON.stringify(settings) !== before) applied(mod);
     }
@@ -228,12 +234,12 @@
         const settings = store[mod.id];
         const before = JSON.stringify(settings);
         for (const [key, input] of Object.entries(fields)) settings[key] = mod.clean ? mod.clean(key, value(input)) : value(input);
-        enabled[mod.id] = on.checked;
+        if (on) enabled[mod.id] = on.checked;
         if (JSON.stringify(settings) === before) continue;
-        GM_setValue(mod.id, { ...settings });
+        GM_setValue(storageKey(mod), { ...settings });
         applied(mod);
       }
-      GM_setValue('modules', { ...enabled });
+      if (!APP.single) GM_setValue('modules', { ...enabled });
     };
     const close = () => {
       overlay.remove();
@@ -279,7 +285,7 @@
 
     const panel = h('div', { className: `xt-panel${isDark() ? ' xt-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
       h('header', {},
-        h('h2', { id: 'xt-title' }, link('https://github.com/13c37/xtweaks', 'xtweaks', 'xtweaks on github'),
+        h('h2', { id: 'xt-title' }, link(`https://github.com/13c37/${APP.name}`, APP.name, `${APP.name} on github`),
           h('span', { className: 'xt-version', textContent: `v${GM_info.script.version}` })),
         h('button', { type: 'button', className: 'xt-x', ariaLabel: 'close', title: 'close', onclick: close })),
       h('main', {}, ...MODULES.map(section)),
@@ -506,6 +512,8 @@
     .xt-head > span { font-size: 17px; font-weight: 800; }
     .xt-head small { font-weight: 400; }
     .xt-panel h3 { margin: 10px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; }
+    /* a single script's sections have no module name above them */
+    .xt-module:not(:has(> .xt-head)) h3 { margin: 14px 0 4px; color: inherit; font-size: 17px; font-weight: 800; }
     .xt-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; cursor: pointer; }
     .xt-row:has(:disabled) { opacity: .5; cursor: default; }
     .xt-fields:not(:has(:enabled)) h3 { opacity: .5; }
@@ -547,8 +555,8 @@
   `;
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
-  // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.17
+  // also built into the single script xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
+  // in sync with xembed 1.0.18
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -597,7 +605,7 @@
 
     function start(settings) {
       // the standalone xembed in the same browser: the first one to run does the work, the other stays inactive
-      if (unsafeWindow.xembedLoaded) return console.info(LOG, 'embed: the standalone xembed is running, embed links stay off here');
+      if (!APP.single && unsafeWindow.xembedLoaded) return console.info(LOG, 'embed: the standalone xembed is running, embed links stay off here');
       unsafeWindow.xembedLoaded = true;
 
       const domain = () => (settings.domain === 'custom' ? cleanDomain(settings.custom) : settings.domain) || DEFAULTS.domain;
@@ -955,8 +963,8 @@
   })());
 
   // ── save: a download button on every post with media ───────────────────────
-  // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.11
+  // also built into the single script xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
+  // in sync with xsave 1.8.12
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1030,7 +1038,7 @@
     function start(settings) {
       // the standalone xsave in the same browser: the first one to run adds the buttons, the other stays inactive
       const page = unsafeWindow;
-      if (page.xsaveLoaded) return console.info(LOG, 'save: the standalone xsave is running, download buttons stay off here');
+      if (!APP.single && page.xsaveLoaded) return console.info(LOG, 'save: the standalone xsave is running, download buttons stay off here');
       page.xsaveLoaded = true;
 
       // ── media store ──────────────────────────────────────────────────────────
@@ -8443,7 +8451,7 @@
   // photo pages (pbs.twimg.com) only run the modules that work there, and have no settings
   if (!IMAGE_PAGE) {
     GM_registerMenuCommand('settings', openSettings);
-    navSettings('xtweaks', 'M15 9.5A5.5 5.5 0 0 0 9.25 4l1.46 1.3a3.83 3.83 0 1 1-5.42 5.4L4 9.26q0-.05 0 0C4 12.29 6.46 15 9.5 15q1.14 0 2.12-.42l.61-.26 5.23 5.22a1.48 1.48 0 0 0 2.08-2.08l-5.22-5.23.26-.61q.41-.99.42-2.12m2 0a8 8 0 0 1-.34 2.24l4.3 4.3a3.47 3.47 0 1 1-4.92 4.92l-4.3-4.3A7.5 7.5 0 0 1 2 9.5C2 8.1 2.5 7 3 6l3.7 3.3a1.83 1.83 0 0 0 2.6-2.6L6 3c1-.5 2.1-1 3.5-1A7.5 7.5 0 0 1 17 9.5', openSettings);
+    navSettings(APP.name, APP.icon, openSettings);
   }
   startModules();
   if (!IMAGE_PAGE) watchSpots();

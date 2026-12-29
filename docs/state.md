@@ -4,7 +4,7 @@
 
 - core: module registry, per-module storage, one settings panel with a switch per module (autosave, per `docs/settings-panel.md`), theme, toast, `13c37:settings-open`, second-copy guard.
 - self-check: one console line when a module's spot is missing on x's page, for the filter on the new layout also when x's post data is (`watchSpots()`, see [decisions.md](decisions.md)), checks in `tests/spots/`.
-- modules: **embed** (port of xembed 1.0.17), **save** (port of xsave 1.8.11) and **viewer** (port of twOpenOriginalImage 0.1.69, settings in the shared panel), each with its checks in `tests/<module>/`; **drag** (dragging photo carousels, also from twOpenOriginalImage, on its own since 0.5.0); **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider); **filter** (native: hides ads, suggestions, reposts, verified replies, labelled posts and words).
+- modules: **embed** (also built as xembed), **save** (also built as xsave) and **viewer** (port of twOpenOriginalImage 0.1.69, settings in the shared panel), each with its checks in `tests/<module>/`; **drag** (dragging photo carousels, also from twOpenOriginalImage, on its own since 0.5.0); **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider); **filter** (native: hides ads, suggestions, reposts, verified replies, labelled posts and words).
 - ci: build check, `node --check`, one playwright suite per module (in parallel), planted bugs for every tweak and the self-check (`tests/faults.js`), actionlint. `canary.yml` checks the real x.com weekly. `release.yml` releases every new `@version` (0.1.0 first).
 - released as 0.5.0, on [greasy fork](https://greasyfork.org/en/scripts/610378-xtweaks) with sync of the script and `GREASYFORK.md`.
 - last recorded real-browser check by the maintainer: 0.3.x works (reported 2026-12-13); before that 0.1.1 on helium + violentmonkey, both layouts.
@@ -15,5 +15,5 @@
 
 ## next
 
-1. optional: build the single scripts from core + one module (`build.js` gets one output per module), so their repos receive the built file instead of a hand-kept copy.
+1. optional: build twOpenOriginalImage from core + viewer + drag too, once xsave and xembed have run that way for a while.
 2. ideas, not decided: keep the following tab on recent, copy a clean link or the post text, a default video quality, hide view counts.
