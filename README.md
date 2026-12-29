@@ -10,7 +10,7 @@ six tweaks for x (twitter) in one userscript. each has its own switch. works on 
   <source media="(prefers-reduced-motion: reduce) and (max-width: 560px)" srcset="docs/demo-phone-still.webp">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
   <source media="(max-width: 560px)" srcset="docs/demo-phone.webp">
-  <img src="docs/demo.webp" width="960" alt="demo: click through a long row of photos on x, then drag it with the mouse to the last one, a black cat. on a video the volume slider is always too loud or too quiet, the mouse wheel sets it right">
+  <img src="docs/demo.webp" width="960" alt="demo: drag a row of photos on x with the mouse, click one to open it big in the photo viewer and scroll to the next, save all 20 photos with one click, copy a link that embeds, and set the volume of a video with the mouse wheel">
 </picture>
 
 <img src="docs/settings.webp" align="right" width="300" alt="the xtweaks settings panel">
@@ -27,7 +27,7 @@ every tweak has a switch and its own settings: **scripts** in x's more menu, rig
 
 want only one tweak? the single scripts stay maintained.
 
-<sub>demo artwork: [@hex_termina](https://x.com/hex_termina), video: [@eternalaira](https://x.com/eternalaira), cat: [@MeowCatqqaz](https://x.com/MeowCatqqaz) (laid over the last photo of the post)</sub>
+<sub>demo artwork: [@hex_termina](https://x.com/hex_termina), video: [@eternalaira](https://x.com/eternalaira)</sub>
 
 <br clear="both">
 
