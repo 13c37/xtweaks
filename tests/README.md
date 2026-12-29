@@ -26,7 +26,7 @@ node build.js
 node tests/faults.js          # or one module: node tests/faults.js volume
 ```
 
-plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. so far for **volume**, **filter** and the self-check (`spots`, not in ci yet). it fails when
+plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. so far for **volume**, **filter** and the self-check (`spots`). it fails when
 
 - a bug gets through: add a check that catches it, never drop the bug to get green.
 - a bug's code is no longer in the script exactly once: the module changed, so update the entry in `FAULTS`.
