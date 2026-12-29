@@ -51,10 +51,11 @@ post('gone', 'gone', [video('gone1')], source='none')
 post('ssr', 'ssr', [photo('ssr1'), photo('ssr2')], layouts=('new',), source='ssr')
 post('badgif', 'badgif', [gif('broken')])
 post('mixed', 'mixed', [photo('mix1')], layouts=('new',), quote=post('mixq', 'mixq', [video('mixq1')], layouts=()), missed=True)  # only its quote is captured
+post('twice', 'twice', [photo('tw1')], quote=post('twiceq', 'twiceq', [photo('tw1')], layouts=()))  # quotes a post with the same photo
 
 LABELS = {'nasa': 'Download image', 'spacex': 'Download 4 images', 'vic': 'Download video', 'gifs': 'Download GIF',
           'alice': 'Download 2 images + 1 video', 'emb': 'Download media', 'dom': 'Download media',
-          'gone': 'Download media', 'badgif': 'Download GIF'}
+          'gone': 'Download media', 'badgif': 'Download GIF', 'twice': 'Download image'}
 NEW_LABELS = {**LABELS, 'ssr': 'Download 2 images', 'mixed': 'Download video'}
 
 def orig(key, fmt='jpg'): return f'https://pbs.twimg.com/media/{key}?format={fmt}&name=orig'
@@ -280,6 +281,10 @@ async def old_layout(p):
     check('A8 old layout: own photos, then the quoted video named after its author',
           got == [dl(orig('al1'), name('alice', 1, 'jpg')), dl(orig('al2'), name('alice', 2, 'jpg')),
                   dl(best_video('bob1'), name('bob', 1, 'mp4'))], got)
+    await pg.dblclick(f"#t{P['twice']['id']} .xt-save-btn"); await settle(pg, 'twice')
+    await pg.wait_for_timeout(400)
+    got = await downloads(pg)
+    check('A17 old layout: a photo that is in both the post and its quote is saved once, also when clicked twice', got == [dl(orig('tw1'), name('twice', 1, 'jpg'))], got)
     nav = await ev(pg, 'window.__nav')
     check('A9 old layout: clicking the button does not reach the post', nav == [], nav)
 
@@ -319,6 +324,10 @@ async def new_layout(p):
     await click(pg, 'ssr'); await settle(pg, 'ssr')
     got = await downloads(pg)
     check('B5 x-web: ssr post downloads', got == [dl(orig('ssr1'), name('ssr', 1, 'jpg')), dl(orig('ssr2'), name('ssr', 2, 'jpg'))], got)
+    await pg.dblclick(f"#t{P['twice']['id']} .xt-save-btn"); await settle(pg, 'twice')
+    await pg.wait_for_timeout(400)
+    got = await downloads(pg)
+    check('B13 x-web: a photo that is in both the post and its quote is saved once, also when clicked twice', got == [dl(orig('tw1'), name('twice', 1, 'jpg'))], got)
     nav = await ev(pg, 'window.__nav')
     check('B6 x-web: clicking the button does not reach the post', nav == [], nav)
 
@@ -328,6 +337,12 @@ async def new_layout(p):
     order = await ev(pg, f"""() => {{ const b = document.querySelector('#t{P['late']['id']} .xt-save-btn');
         return [!!b.previousElementSibling?.querySelector('[data-engagement-action=share], [aria-label="Share post"]'), b.nextElementSibling?.className, getComputedStyle(b.querySelector('svg')).width]; }}""")
     check('B12 x-web: button goes right after share, before another script\'s button, and copies share\'s icon', order == [True, 'foreign', '22px'], order)
+    await ev(pg, f"""() => {{ const outer = document.querySelector('article.outer');
+        outer.append(document.querySelector('#t{P['vic']['id']}').closest('[data-href]')); }}"""); await pg.wait_for_timeout(300)
+    await ev(pg, f"() => document.querySelector('#t{P['nasa']['id']} p').append('.')"); await pg.wait_for_timeout(300)
+    got = by_post(await buttons(pg))
+    got = [got.get(P[n]['id'], [''])[0] for n in ('nasa', 'vic')]
+    check('B14 x-web: two posts inside one outer article keep a label each', got == ['Download image', 'Download video'], got)
 
     await click(pg, 'nasa'); await settle(pg, 'nasa'); await downloads(pg)
     await ev(pg, f"() => window.__recycle('{P['nasa']['id']}', '{P['spacex']['id']}')"); await pg.wait_for_timeout(300)
@@ -623,6 +638,14 @@ async def gifs(p):
             check('G2 gif: a clip that fails to convert is saved as the mp4', state == 'done' and got == [dl(gif_url('broken'), name('badgif', 1, 'mp4'))], (state, got))
         check(f'{tag}a gif: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
+    # the same small clip, reported as 1600x900: the size is a stand-in, the encoder and its frame rate are the real ones
+    b, pg, st = await setup(p, 'old')
+    await ev(pg, "() => { for (const [k, v] of [['videoWidth', 1600], ['videoHeight', 900]]) Object.defineProperty(HTMLVideoElement.prototype, k, { get: () => v }); }")
+    await click(pg, 'gifs'); state = await settle(pg, 'gifs', 60000)
+    saved = await ev(pg, 'window.__saved')
+    n, delays = gif_frames(await blob_bytes(pg, saved[0]['href']) if saved else b'')
+    check('G4 gif: a large clip gets fewer frames, so the file stays sane', state == 'done' and 25 <= n <= 26 and set(delays) == {8}, (state, n, sorted(set(delays))))
+    await b.close()
 
 async def modules(p):
     for query, tag in (('?mods=' + urllib.parse.quote(json.dumps({'save': False})), 'M1 save switched off'),

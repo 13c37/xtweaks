@@ -133,6 +133,24 @@ async def layout_checks(p, layout):
     got = await clip(pg)
     check(f'{T}9 ctrl+c with text selected is left alone', got == [], got)
     await ev(pg, '() => getSelection().removeAllRanges()')
+    await pg.focus(focus); await pg.keyboard.press('Control+Shift+c'); await pg.wait_for_timeout(100)
+    got = await clip(pg)
+    check(f'{T}9b ctrl+shift+c is left to the browser', got == [], got)
+    # a reply box inside the post, as a plain field and as the rich text box x writes posts in
+    for field in ("document.createElement('textarea')", "Object.assign(document.createElement('div'), { contentEditable: 'true' })"):
+        await ev(pg, "() => { const f = " + field + "; f.id = 'field'; document.querySelector('#t1001').append(f); f.focus(); }")
+        focused = await ev(pg, "() => document.activeElement.id")
+        await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        check(f"{T}9c ctrl+c while typing copies nothing ({'textarea' if 'textarea' in field else 'rich text box'})", focused == 'field' and got == [], (focused, got))
+        await ev(pg, "() => document.getElementById('field').remove()")
+    if layout == 'old':
+        # a promoted post has no date link of its own; the photo in its quote links to the quoted post
+        await ev(pg, """() => { const t = document.querySelector('#t1002'); t.querySelector('time').parentElement.remove();
+            t.querySelector('[role=link]').insertAdjacentHTML('beforeend', '<a href="/bob/status/1003/photo/1">photo</a>'); }""")
+        await pg.focus('#t1002'); await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(100)
+        got = await clip(pg)
+        check('O9d a post without a link of its own is never taken for the one it quotes', got == [], got)
 
     got = await ev(pg, "() => document.querySelectorAll('.xt-embed-btn').length")
     check(f'{T}10 no copy button by default', got == 0, got)
@@ -290,7 +308,8 @@ async def gifs(p):
         T = 'G' if layout == 'new' else 'GO'
         b, pg, st = await setup(p, layout, query='?gif=1')
         stars = """() => [...document.querySelectorAll('.xt-embed-gif')].map((b) => {
-            const badge = b.previousElementSibling, r = b.getBoundingClientRect(), g = badge.getBoundingClientRect();
+            const badge = b.previousElementSibling, r = b.getBoundingClientRect(), g = badge?.getBoundingClientRect();
+            if (!badge) return [b.closest('.player').id, b.title, 'no badge'];
             return [b.closest('.player').id, b.title, badge.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(r.top - g.top), r.left > g.right - 1, getComputedStyle(b).backgroundColor === getComputedStyle(badge).backgroundColor];
         })"""
         got = await ev(pg, stars)

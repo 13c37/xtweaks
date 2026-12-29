@@ -10,7 +10,7 @@ const { spawn, spawnSync } = require('child_process');
 // [what breaks, code as it stands once in xtweaks.user.js, code with the bug, the viewer suite's sections that check it]
 const FAULTS = {
   embed: [
-    ['new layout: a post is taken for the one it quotes', 'if (wrapper && !wrapper.closest(QUOTE)) {', 'if (wrapper) {'],
+    ['new layout: ctrl + c on a quote copies the quoted post', 'const base = el.closest(QUOTE)?.parentElement || el;', 'const base = el;'],
     ['old layout: a quoted link is taken for the post', "=== article && !a.parentElement.closest(QUOTE));", '=== article);'],
     ['the photo number is lost', 'settings.photo && post.photo ?', 'false ?'],
     ['the photo number stays when switched off', 'settings.photo && post.photo ?', 'post.photo ?'],
@@ -55,7 +55,7 @@ const FAULTS = {
     ['a recycled post keeps the state of the last one', "if (btn.dataset.tweet !== main) btn.dataset.state = 'idle';", ''],
     ['the label ignores data that arrives late', '// data can arrive after the posts are drawn: relabel every post without waiting for the next dom change\n        queueScan(true);', ''],
     ["a share row takes another post's media", 'if (n.querySelectorAll(SHARE_SELECTOR).length > 1) return null;', ''],
-    ['a quoted post gets a button of its own', "&& !article.closest('[data-slot=\"embedded-tweet-frame\"]')) process(article);", ') process(article);'],
+    ['a post around another post gets its button', "if (like.closest('article') !== article) continue;", ''],
     ['signs windows forbids stay in file names', "part.replace(/[:*?\"<>|\\x00-\\x1f]/g, '_').trim()", 'part.trim()'],
     ['a file name can leave the download folder', "part && part !== '.' && part !== '..'", 'part'],
     ['a gif that fails to convert is not saved', "console.warn(LOG, 'save: gif conversion failed, saving the mp4 instead', err);", 'throw err;'],
