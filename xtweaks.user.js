@@ -8398,18 +8398,18 @@
           return post?.user?.handle ? post : null;
         });
       }
-      /** a spot's answer from the page's posts; an error in x's internals is a miss, and must not stop the other spots */
+      /** a spot's answer from the page's posts; an error in x's internals must not stop the other spots */
       const inData = (test, here = () => true) => () => {
         try {
           return here() ? test(readPage()) : null;
         } catch {
-          return false;
+          return null;
         }
       };
       /** null with fewer than three posts to tell from */
       const some = (posts, has) => (posts.length < 3 ? null : posts.some(has));
       const dataSpots = () => [
-        ['data of the posts not found', POST, inData((posts) => posts.some(Boolean))],
+        ['data of the posts not found', POST, () => inData((posts) => posts.some(Boolean))() ?? false],
         // logged-out visitors see post pages too, but no home feed
         ['your account not found in x\'s data', POST, inData((posts) => (posts.some(Boolean) ? !!findViewer()?.handle : null), onHome)],
         settings.words && ['text of the posts not found', POST, inData((posts) => some(posts.filter(Boolean), (post) => post.hasText))],
