@@ -925,8 +925,7 @@ async def size_switch(p):
 @section
 async def old_post(p):
     # a repost: x keeps the original post, with the photos, inside the repost's data
-    b,ctx,pg,st=await setup(p)
-    await ev(pg,"()=>{const f=document.getElementById('111').__reactFiber$test.memoizedProps;f.tweet={legacy:{retweeted_status_result:{result:f.tweet}}}}")
+    b,ctx,pg,st=await setup(p,'?repost=1')
     await pg.click('[id="111"] a[href$="/photo/1"] img'); got=await shown(pg,20)
     check('A0 a repost opens with every photo of the original post, though 4 are on the page', got==ids('111',20), (len(got),got[:5]))
     await b.close()
