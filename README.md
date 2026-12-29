@@ -163,6 +163,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.5.2
+
+- filter: when x moves the post data the filter reads (new layout), the script now writes one line to the browser console instead of the filter just doing nothing. posts that simply have no data don't trigger it
+
 ### 0.5.1
 
 - download: a post whose own media the script had missed no longer saves only the quoted post's media (xsave 1.8.11)

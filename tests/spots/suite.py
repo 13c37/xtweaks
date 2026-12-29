@@ -47,8 +47,18 @@ LINES = {
     'row': 'filter: rows of the post list not found',
 }
 
+# x-web's data behind the posts: what is renamed → the filter's line
+NO_DATA = 'filter: data of the posts not found'
+DATA = {
+    'fiber': NO_DATA, 'store': NO_DATA, 'entry': NO_DATA, 'author': NO_DATA,
+    'viewer': "filter: your account not found in x's data",
+    'text': 'filter: text of the posts not found',
+}
+REPLIES = {'filter': {'verified': True}}
+POST_PAGE = '/someone/status/1000'
+
 def line(part, layout):
-    return f'[xtweaks] TEST: {LINES[part]} ({layout} layout). x may have changed its page'
+    return f'[xtweaks] TEST: {(LINES | DATA).get(part, part)} ({layout} layout). x may have changed its page'
 
 async def page(b, layout, query='', path='/home', store=FILTER):
     """the fixture right after loading: (page, the script's lines, requests since loading, page errors)"""
@@ -133,10 +143,67 @@ async def layout_checks(b, layout):
     lines, *_ = await after(every + '&standalone=1')
     check(f'S17 {layout}: the single scripts do the work: only the filter has a line', lines == [line('row', layout)], lines)
 
+async def data_checks(b):
+    async def after(query='', **kw):
+        pg, lines, requests, errs = await page(b, 'new', query, **kw)
+        await pg.clock.run_for(60000)
+        await pg.context.close()
+        return lines, requests, errs
+
+    for part in DATA:
+        lines, requests, errs = await after(f'&break={part}')
+        check(f'D1 {part} renamed in x\'s data: exactly one line', lines == [line(part, 'new')], lines)
+        check(f'D2 {part} renamed: no request, no page error', requests == [] and errs == [], (requests, errs))
+    lines, *_ = await after('&nodata=5')
+    check('D3 no post has data: one line', lines == [line('entry', 'new')], lines)
+    lines, *_ = await after('&nodata=4')
+    check('D4 four of five posts have no data: no line', lines == [], lines)
+    lines, *_ = await after('&nodata=2&posts=2')
+    check('D5 two posts without data are too few to tell: no line', lines == [], lines)
+    lines, *_ = await after('&nodata=3&break=text')
+    check('D6 two posts with data are too few to tell about their text: no line', lines == [], lines)
+    lines, *_ = await after('&break=text&notes=1')
+    check('D7 long posts have a text of their own: a renamed post text still gets its line', lines == [line('text', 'new')], lines)
+    lines, *_ = await after('&break=text', store={'filter': {'ads': True}})
+    check('D8 word filter off: no line about text', lines == [], lines)
+    for part in ('entry', 'text', 'viewer'):
+        lines, *_ = await after(f'&break={part}', store={'filter': {}})
+        check(f'D9 no filter on, {part} renamed: no line', lines == [], lines)
+
+    lines, *_ = await after('&loggedout=1', path=POST_PAGE)
+    check('D10 logged out on a post page: no line', lines == [], lines)
+    for part in ('blue', 'follow'):
+        lines, *_ = await after(f'&break={part}', store=REPLIES, path=POST_PAGE)
+        check(f'D11 {part} renamed on a post page: one line', lines == [line('filter: blue checks or follows not found', 'new')], lines)
+        lines, *_ = await after(f'&break={part}', path=POST_PAGE)
+        check(f'D12 {part} renamed, blue-check filter off: no line', lines == [], lines)
+        lines, *_ = await after(f'&break={part}', store=REPLIES)
+        check(f'D13 {part} renamed on the home feed, where that filter does nothing: no line', lines == [], lines)
+    lines, *_ = await after(store=REPLIES, path=POST_PAGE)
+    check('D14 a post page with everything in place: no line', lines == [], lines)
+    lines, *_ = await after('&mine=1', store=REPLIES, path=POST_PAGE)
+    check('D15 only your own posts, which have no follow data: no line', lines == [], lines)
+
+    # x's internals throw once the filter itself has given up looking (10 s): its line, and the other modules are still checked
+    pg, lines, *_ = await page(b, 'new', '&break=like,store')
+    await pg.clock.run_for(12000)
+    await pg.evaluate("document.querySelectorAll('li > div').forEach((e) => Object.defineProperty(e, '__reactFiber$x', { get() { throw new Error('changed'); } }))")
+    await pg.clock.run_for(60000)
+    check('D16 an error in x\'s data stops no other check', sorted(lines) == sorted([line('like', 'new'), line('entry', 'new')]), lines)
+    await pg.context.close()
+
+    # data that comes late, then a page that changes
+    pg, lines, *_ = await page(b, 'new', '&break=entry')
+    await pg.clock.run_for(11000)
+    await pg.evaluate("window.__render()")
+    await pg.clock.run_for(60000)
+    check('D17 data that comes late: no line', lines == [], lines)
+    await pg.context.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
-        await asyncio.gather(*(layout_checks(b, layout) for layout in ('new', 'old')))
+        await asyncio.gather(*(layout_checks(b, layout) for layout in ('new', 'old')), data_checks(b))
         await b.close()
     passed = sum(ok for _, ok in R)
     print(f'{passed}/{len(R)} passed')
