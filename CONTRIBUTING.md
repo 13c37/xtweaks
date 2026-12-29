@@ -50,9 +50,9 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### tests
 
-- run `node build.js`, then every `tests/<module>/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
+- run `node build.js`, then every `tests/<module>/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)). after a change to embed, save, viewer or drag also `node tests/faults.js <module>`: ci only runs it for volume, filter and spots.
 - a bug fix comes with a check that fails without it; new behaviour comes with checks. a ported module brings its single script's checks along. the fixtures copy how x builds its pages: when x changes its markup, change the fixture first.
-- a rule or an exception new in volume or filter also gets its planted bug in `tests/faults.js` ([tests/README.md](tests/README.md#planted-bugs)): a suite that passes shows nothing about what it doesn't check.
+- a rule or an exception new in a tweak also gets its planted bug in `tests/faults.js` ([tests/README.md](tests/README.md#planted-bugs)): a suite that passes shows nothing about what it doesn't check.
 - `.github/workflows/canary.yml` checks the real x.com and the embed domains once a week, for all of the author's x scripts, and opens an issue labelled `canary` when something they rely on changed (what it checks: [tests/README.md](tests/README.md#live-canary)). only add checks for things that break a script; no feature switch, release or feedback watching.
 - the suite cannot see the real x: check user-facing changes in the real browser on both layouts before merging (see testing setup).
 

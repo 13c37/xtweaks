@@ -17,7 +17,7 @@ python tests/spots/suite.py
 
 `python tests/<module>/suite.py path/to/other.user.js` runs the checks against another copy of the script, e.g. the one on `main`, to see whether a check catches a bug.
 
-the viewer suite, by far the longest, is a list of sections (`@section` functions), each with its own browser, so they run in any order. `--part 2/4` runs every 4th section starting with the 2nd; ci runs the four parts side by side, and a new section lands in one of them by itself.
+the viewer suite, by far the longest, is a list of sections (`@section` functions), each with its own browser, so they run in any order. `--part 2/4` runs every 4th section starting with the 2nd; ci runs the four parts side by side, and a new section lands in one of them by itself. `--only carousel,old_post` runs just the named ones.
 
 ## planted bugs
 
@@ -26,13 +26,13 @@ node build.js
 node tests/faults.js          # or one module: node tests/faults.js volume
 ```
 
-plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. so far for **volume**, **filter** and the self-check (`spots`). it fails when
+plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. there are bugs for every tweak and the self-check (`spots`); the ones for **drag** run on the viewer suite. it fails when
 
 - a bug gets through: add a check that catches it, never drop the bug to get green.
 - a bug's code is no longer in the script exactly once: the module changed, so update the entry in `FAULTS`.
 - a suite fails without a planted bug, or breaks off instead of failing a check.
 
-`FAULTS` in `tests/faults.js` is a list per module: what breaks, the code as it is, the code with the bug. pick bugs a user would notice.
+`FAULTS` in `tests/faults.js` is a list per module: what breaks, the code as it is, the code with the bug, and for viewer and drag the sections of the viewer suite that check it (all of them would take minutes per bug). pick bugs a user would notice: a change without any effect can't be caught.
 
 ## how the suites work
 
