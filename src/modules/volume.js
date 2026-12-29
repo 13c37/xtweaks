@@ -82,10 +82,19 @@ defineModule((() => {
       apply(video, volume);
       try { localStorage.setItem('x-video:volume', String(volume)); } catch { /* storage full or blocked */ }
     };
+    let dragging = false; // a drag can go on long after its pointerdown
     for (const type of ['pointerdown', 'keydown']) {
       document.addEventListener(type, (e) => {
         const target = e.composedPath?.()[0] || e.target;
-        if (target instanceof Element && sliderAt(target)) touched = performance.now();
+        const onSlider = target instanceof Element && !!sliderAt(target);
+        if (type === 'pointerdown') dragging = onSlider;
+        if (onSlider) touched = performance.now();
+      }, true);
+    }
+    for (const type of ['pointerup', 'pointercancel']) {
+      document.addEventListener(type, () => {
+        if (dragging) touched = performance.now();
+        dragging = false;
       }, true);
     }
     // x sets its own (5 %) volume on each video it starts: the kept one goes back on; a change on x's controls is kept
@@ -94,7 +103,7 @@ defineModule((() => {
       if (kept === null || !(video instanceof HTMLVideoElement) || video.volume === kept) return;
       const t = performance.now();
       if (t - ours < 50) return;
-      if (e.type === 'volumechange' && t - touched < 1500) kept = video.volume;
+      if (e.type === 'volumechange' && (dragging || t - touched < 1500)) kept = video.volume;
       else apply(video, kept);
     };
     document.addEventListener('play', keep, true);

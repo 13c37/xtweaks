@@ -1,6 +1,6 @@
 // ── save: a download button on every post with media ───────────────────────
 // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-// in sync with xsave 1.8.10
+// in sync with xsave 1.8.11
 defineModule((() => {
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
   /** the file name parts, as buttons under the file name field */
@@ -582,11 +582,9 @@ defineModule((() => {
       const scope = article ? null : mediaScope(btn);
       setState(btn, 'loading');
       try {
+        // first, not only when nothing is there: a captured quote must not hide that the post's own media is missing
+        for (const [id, user] of tweetIds(article, scope)) if (!media.has(id)) resolve(id, user, article || scope);
         let jobs = collectJobs(article, tweetIds(article, scope));
-        if (!jobs.length) {
-          for (const [id, user] of tweetIds(article, scope)) if (!media.has(id)) resolve(id, user, article || scope);
-          jobs = collectJobs(article, tweetIds(article, scope));
-        }
         if (!jobs.length) jobs = domPhotos(article);
         if (!jobs.length) throw new Error('no downloadable media found for this post');
         for (const job of jobs) await save(job);

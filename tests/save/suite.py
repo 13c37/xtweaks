@@ -50,11 +50,12 @@ post('dom', 'dom', [photo('dom1')], source='none')
 post('gone', 'gone', [video('gone1')], source='none')
 post('ssr', 'ssr', [photo('ssr1'), photo('ssr2')], layouts=('new',), source='ssr')
 post('badgif', 'badgif', [gif('broken')])
+post('mixed', 'mixed', [photo('mix1')], layouts=('new',), quote=post('mixq', 'mixq', [video('mixq1')], layouts=()), missed=True)  # only its quote is captured
 
 LABELS = {'nasa': 'Download image', 'spacex': 'Download 4 images', 'vic': 'Download video', 'gifs': 'Download GIF',
           'alice': 'Download 2 images + 1 video', 'emb': 'Download media', 'dom': 'Download media',
           'gone': 'Download media', 'badgif': 'Download GIF'}
-NEW_LABELS = {**LABELS, 'ssr': 'Download 2 images'}
+NEW_LABELS = {**LABELS, 'ssr': 'Download 2 images', 'mixed': 'Download video'}
 
 def orig(key, fmt='jpg'): return f'https://pbs.twimg.com/media/{key}?format={fmt}&name=orig'
 def video_base(key): return f'https://video.twimg.com/ext_tw_video/{key}/pu/vid'
@@ -97,7 +98,7 @@ def xweb_tweet(p):
 
 def timeline(layout, source):
     shape = legacy_tweet if layout == 'old' else xweb_tweet
-    entries = [{'entryId': f"tweet-{p['id']}", 'content': {'itemContent': {'tweet_results': {'result': shape(p)}}}}
+    entries = [{'entryId': f"tweet-{p['id']}", 'content': {'itemContent': {'tweet_results': {'result': shape(p['quote'] if p.get('missed') else p)}}}}
                for p in P.values() if p['source'] == source and layout in p['layouts']]
     return {'data': {'timeline': {'instructions': [{'type': 'TimelineAddEntries', 'entries': entries}]}}}
 
@@ -575,6 +576,10 @@ async def settings(p):
     for keys in ('Shift+Tab', 'Tab'):
         await pg.keyboard.press(keys); focus.append(await ev(pg, "() => document.activeElement.textContent"))
     check('S25 settings: tab stays inside the dialog (shift+tab wraps to the last link, tab back to the first)', focus == ['13c37', 'xtweaks'], focus)
+    await ev(pg, "() => { window.__leaked = []; document.addEventListener('keydown', (e) => window.__leaked.push(e.key)); }")
+    await pg.keyboard.press('?'); await pg.keyboard.press('j')
+    got = await ev(pg, '() => window.__leaked')
+    check('S25b settings: keys pressed in the panel do not reach x\'s shortcuts', got == [], got)
     await pg.set_viewport_size({'width': 400, 'height': 700}); await pg.wait_for_timeout(100)
     got = await ev(pg, "() => { const p = document.querySelector('.xt-panel').getBoundingClientRect(), f = document.querySelector('[data-key=\"save.filename\"]').getBoundingClientRect(), row = document.querySelector('[data-key=\"save.filename\"]').closest('.xt-row');"
                        " return { full: [Math.round(p.left), Math.round(p.top), Math.round(p.width), Math.round(p.height)], stacked: getComputedStyle(row).flexDirection, field: Math.round(f.width) > 300 }; }")
@@ -653,6 +658,13 @@ async def relay(p):
         return [arts.length, hit.size, [...hit].every((a) => arts[0].contains(a) || a.contains(arts[0]))];
     }""")
     check('R2 a change inside one post rescans that post only', seen[0] > 3 and seen[1] >= 1 and seen[2], seen)
+    # the quote was captured, the post itself wasn't: both must be saved
+    await in_relay(pg, P['mixed'], f"#t{P['mixed']['id']}")
+    before = len(await downloads(pg))
+    await click(pg, 'mixed'); state = await settle(pg, 'mixed')
+    got = (await downloads(pg))[before:]
+    check('R4 a captured quote does not hide the post\'s own missed media',
+          state == 'done' and got == [dl(orig('mix1'), name('mixed', 1, 'jpg')), dl(best_video('mixq1'), name('mixq', 1, 'mp4'))], (state, got))
     check('R3 relay: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 

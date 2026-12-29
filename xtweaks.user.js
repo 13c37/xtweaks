@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.5.0
+// @version      0.5.1
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, carousel drag, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
@@ -253,7 +253,8 @@
       else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') (e.stopPropagation(), close());
+      e.stopPropagation(); // x's shortcuts must not run behind the dialog
+      if (e.key === 'Escape') close();
       else if (e.key === 'Tab') trapTab(e);
     };
     // reset applies at once, so it asks twice
@@ -545,7 +546,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.16
+  // in sync with xembed 1.0.17
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -953,7 +954,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // same feature as the standalone xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.10
+  // in sync with xsave 1.8.11
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1535,11 +1536,9 @@
         const scope = article ? null : mediaScope(btn);
         setState(btn, 'loading');
         try {
+          // first, not only when nothing is there: a captured quote must not hide that the post's own media is missing
+          for (const [id, user] of tweetIds(article, scope)) if (!media.has(id)) resolve(id, user, article || scope);
           let jobs = collectJobs(article, tweetIds(article, scope));
-          if (!jobs.length) {
-            for (const [id, user] of tweetIds(article, scope)) if (!media.has(id)) resolve(id, user, article || scope);
-            jobs = collectJobs(article, tweetIds(article, scope));
-          }
           if (!jobs.length) jobs = domPhotos(article);
           if (!jobs.length) throw new Error('no downloadable media found for this post');
           for (const job of jobs) await save(job);
@@ -7808,10 +7807,19 @@
         apply(video, volume);
         try { localStorage.setItem('x-video:volume', String(volume)); } catch { /* storage full or blocked */ }
       };
+      let dragging = false; // a drag can go on long after its pointerdown
       for (const type of ['pointerdown', 'keydown']) {
         document.addEventListener(type, (e) => {
           const target = e.composedPath?.()[0] || e.target;
-          if (target instanceof Element && sliderAt(target)) touched = performance.now();
+          const onSlider = target instanceof Element && !!sliderAt(target);
+          if (type === 'pointerdown') dragging = onSlider;
+          if (onSlider) touched = performance.now();
+        }, true);
+      }
+      for (const type of ['pointerup', 'pointercancel']) {
+        document.addEventListener(type, () => {
+          if (dragging) touched = performance.now();
+          dragging = false;
         }, true);
       }
       // x sets its own (5 %) volume on each video it starts: the kept one goes back on; a change on x's controls is kept
@@ -7820,7 +7828,7 @@
         if (kept === null || !(video instanceof HTMLVideoElement) || video.volume === kept) return;
         const t = performance.now();
         if (t - ours < 50) return;
-        if (e.type === 'volumechange' && t - touched < 1500) kept = video.volume;
+        if (e.type === 'volumechange' && (dragging || t - touched < 1500)) kept = video.volume;
         else apply(video, kept);
       };
       document.addEventListener('play', keep, true);
