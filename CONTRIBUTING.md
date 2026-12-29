@@ -22,7 +22,9 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 - edit `src/`, never `xtweaks.user.js`: `node build.js` writes it by plain concatenation (header, then core, modules and start inside one function). no dependencies, no bundler.
 - commit the built `xtweaks.user.js` with its sources: userscript managers install and update from the raw github url.
-- module order in the settings panel is the `MODULES` list in `build.js`.
+- which script gets which modules, and their order in the settings panel, is the `SCRIPTS` map in `build.js`.
+- the single scripts xsave and xembed are built from here too: `node build.js xsave ../xsave/xsave.user.js` writes core + one module into that repo's checkout, `--check` at the end only compares. their userscript headers, `@version` included, are `src/singles/<script>.js`.
+- `APP` (written by `build.js`) tells the core which script it runs in. a single script stores its settings under `settings`, has no module switch, and `build.js` renames `xt-` / `xt-<id>-` to the script's own prefix (`xsave-`, `xembed-`). never change that key or those names: users' settings and custom css depend on them.
 
 ### modules
 
@@ -35,18 +37,18 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - how modules hook into x's pages (where buttons go, finding the post, feedback, defaults, selectors) follows [docs/x-ui-rules.md](docs/x-ui-rules.md), shared by all 13c37 x scripts; change it there first, then in every script.
 - a module that should also run on photo pages (`pbs.twimg.com/media/…`) sets `imagePages: true`; there the others don't start and there is no settings menu.
 - a module without a single script (volume, filter) lives only here and has no sync marker.
-- each module stays a faithful port of its single script; how fixes move between them: [fixes between xtweaks and the single scripts](#fixes-between-xtweaks-and-the-single-scripts).
+- embed and save are the source of their single scripts, the viewer and drag stay a faithful port of theirs; how fixes move between them: [fixes between xtweaks and the single scripts](#fixes-between-xtweaks-and-the-single-scripts).
 - a module and its single script never run together: the module checks the single script's flag (`unsafeWindow.xembedLoaded`, …, for the viewer the `#twOpenOriginalImage_touched` element) and sets it itself, so whichever runs first wins.
 - the viewer module is twOpenOriginalImage's code unchanged inside `viewer()`; only its settings moved into the shared panel, and its `start_carousel_drag()` into the drag module (`src/modules/drag.js`), so dragging works without the viewer. copy fixes between the two as they are, in the single script's style.
 
 ### fixes between xtweaks and the single scripts
 
-- a fix in a single script is ported in the same round: to its module (`src/modules/<id>.js`), or to `src/core.js` when it touches the shared settings panel (theme, toast, `13c37:settings-open`). its own pr here, its own `@version` bump and changelog line, and the single script's new check in `tests/<module>/`.
-- the other way round too: a fix made here that applies to a single script goes there in the same round, with its own version bump; a panel fix in core goes to all three.
-- the viewer is copied as is, in the single script's style (see above); embed and save keep the single script's logic inside the module shape, so port the change, not the whole file.
+- **xsave and xembed** are built files: fix `src/modules/{save,embed}.js` or `src/core.js` here, never the `.user.js` in their repos. in the same round: bump `@version` in `src/singles/<script>.js` and the module's marker, build into the other repo's checkout, and open a pr there with the built file, its changelog line and the check. one pr per repo, this one is merged first. a fix in core that users of the single scripts notice goes to both.
+- **twOpenOriginalImage** is still ported by hand, in both directions and in the same round: to or from `src/modules/viewer.js` and `src/modules/drag.js`, a panel fix to or from `src/core.js`. its own pr, `@version` bump and changelog line in each repo, and the new check in `tests/viewer/`.
+- the viewer is copied as is, in the single script's style (see above).
 - drag has no marker of its own: its code comes from twOpenOriginalImage too, so the viewer's marker covers both. a carousel drag fix there is ported to `src/modules/drag.js`.
-- each module's top comment ends with `in sync with <script> <version>`: set it to the single script's `@version` in the port pr. single-script releases without anything to port (only its own header, menu or settings window) still move the marker, in a `docs:` pr without a version bump.
-- the weekly live canary (see tests) fails when a single script's `@version` is ahead of its marker.
+- each module's top comment ends with `in sync with <script> <version>`: set it to the single script's `@version` in the same pr. twOpenOriginalImage releases without anything to port (only its own header, menu or settings window) still move the marker, in a `docs:` pr without a version bump.
+- the weekly live canary (see tests) fails when a single script's `@version` is not its marker's.
 
 ### tests
 

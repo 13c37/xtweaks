@@ -1,14 +1,15 @@
 // ── core: modules, settings, settings panel, toast ─────────────────────────
+// APP (written by build.js) says which script this is: xtweaks with every module, or a single script with one.
 // every tweak is a module (src/modules/*.js) that registers itself with defineModule().
 // the core loads each module's settings, starts the switched-on ones (each on its own, so one
 // broken module can't take the others down) and builds one settings panel for all of them.
 
 // a second copy (installed twice, or in two managers) would run every tweak twice
 // (a flag on the page's window: at document-start there is no <html> element yet)
-if (unsafeWindow.xtweaksLoaded) return;
-unsafeWindow.xtweaksLoaded = true;
+if (unsafeWindow[`${APP.name}Loaded`]) return;
+unsafeWindow[`${APP.name}Loaded`] = true;
 
-const LOG = '[xtweaks]';
+const LOG = `[${APP.name}]`;
 const IMAGE_PAGE = location.hostname === 'pbs.twimg.com';
 
 /**
@@ -38,7 +39,9 @@ const MODULES = [];
 const defineModule = (mod) => MODULES.push(mod);
 
 const enabled = GM_getValue('modules', {});
-const isOn = (mod) => enabled[mod.id] !== false;
+const isOn = (mod) => APP.single || enabled[mod.id] !== false; // a single script has no module switch
+// single scripts keep the key they had before they were built from here: users' settings live under it
+const storageKey = (mod) => (APP.single ? 'settings' : mod.id);
 const store = {};
 const running = {};
 
@@ -66,10 +69,10 @@ function toast(text) {
 
 function startModules() {
   for (const mod of MODULES) {
-    store[mod.id] = { ...mod.defaults, ...GM_getValue(mod.id, {}) };
+    store[mod.id] = { ...mod.defaults, ...GM_getValue(storageKey(mod), {}) };
     if (IMAGE_PAGE && !mod.imagePages) continue;
     try {
-      if (enabled[mod.id] === undefined && mod.startsOff?.()) {
+      if (!APP.single && enabled[mod.id] === undefined && mod.startsOff?.()) {
         enabled[mod.id] = false;
         GM_setValue('modules', { ...enabled });
       }
@@ -139,7 +142,7 @@ function openSettings() {
   const row = (input, label, hint, className = 'xt-row') =>
     h('label', { className }, h('span', { textContent: label }, hint && h('small', { textContent: hint })), input);
   const section = (mod) => h('section', { className: 'xt-module' },
-    row(control(mod.id, '', 'switch'), mod.name, mod.hint, 'xt-row xt-head'),
+    !APP.single && row(control(mod.id, '', 'switch'), mod.name, mod.hint, 'xt-row xt-head'),
     ...mod.fields.map(([title, rows]) => h('div', { className: 'xt-fields' },
       h('h3', { textContent: title }),
       ...rows.map(([key, label, kind, hint]) => {
@@ -151,7 +154,7 @@ function openSettings() {
   const value = (input) => (input.type === 'checkbox' ? input.checked : input.value);
   const sync = () => {
     for (const mod of MODULES) {
-      const { '': on, ...fields } = inputs[mod.id];
+      const { '': on = { checked: true }, ...fields } = inputs[mod.id];
       for (const input of Object.values(fields)) input.disabled = !on.checked;
       if (on.checked) mod.sync?.(fields);
     }
@@ -177,7 +180,7 @@ function openSettings() {
   for (const mod of MODULES) {
     const settings = store[mod.id];
     const before = JSON.stringify(settings);
-    Object.assign(settings, mod.defaults, GM_getValue(mod.id, {}));
+    Object.assign(settings, mod.defaults, GM_getValue(storageKey(mod), {}));
     mod.load?.(settings);
     if (JSON.stringify(settings) !== before) applied(mod);
   }
@@ -189,12 +192,12 @@ function openSettings() {
       const settings = store[mod.id];
       const before = JSON.stringify(settings);
       for (const [key, input] of Object.entries(fields)) settings[key] = mod.clean ? mod.clean(key, value(input)) : value(input);
-      enabled[mod.id] = on.checked;
+      if (on) enabled[mod.id] = on.checked;
       if (JSON.stringify(settings) === before) continue;
-      GM_setValue(mod.id, { ...settings });
+      GM_setValue(storageKey(mod), { ...settings });
       applied(mod);
     }
-    GM_setValue('modules', { ...enabled });
+    if (!APP.single) GM_setValue('modules', { ...enabled });
   };
   const close = () => {
     overlay.remove();
@@ -240,7 +243,7 @@ function openSettings() {
 
   const panel = h('div', { className: `xt-panel${isDark() ? ' xt-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
     h('header', {},
-      h('h2', { id: 'xt-title' }, link('https://github.com/13c37/xtweaks', 'xtweaks', 'xtweaks on github'),
+      h('h2', { id: 'xt-title' }, link(`https://github.com/13c37/${APP.name}`, APP.name, `${APP.name} on github`),
         h('span', { className: 'xt-version', textContent: `v${GM_info.script.version}` })),
       h('button', { type: 'button', className: 'xt-x', ariaLabel: 'close', title: 'close', onclick: close })),
     h('main', {}, ...MODULES.map(section)),
@@ -467,6 +470,8 @@ const CORE_CSS = `
   .xt-head > span { font-size: 17px; font-weight: 800; }
   .xt-head small { font-weight: 400; }
   .xt-panel h3 { margin: 10px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; }
+  /* a single script's sections have no module name above them */
+  .xt-module:not(:has(> .xt-head)) h3 { margin: 14px 0 4px; color: inherit; font-size: 17px; font-weight: 800; }
   .xt-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; cursor: pointer; }
   .xt-row:has(:disabled) { opacity: .5; cursor: default; }
   .xt-fields:not(:has(:enabled)) h3 { opacity: .5; }

@@ -1,6 +1,6 @@
 // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
-// same feature as the standalone xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-// in sync with xembed 1.0.17
+// also built into the single script xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
+// in sync with xembed 1.0.18
 defineModule((() => {
   const DOMAINS = [
     ['vxtwitter.com', 'vxtwitter.com'],
@@ -49,7 +49,7 @@ defineModule((() => {
 
   function start(settings) {
     // the standalone xembed in the same browser: the first one to run does the work, the other stays inactive
-    if (unsafeWindow.xembedLoaded) return console.info(LOG, 'embed: the standalone xembed is running, embed links stay off here');
+    if (!APP.single && unsafeWindow.xembedLoaded) return console.info(LOG, 'embed: the standalone xembed is running, embed links stay off here');
     unsafeWindow.xembedLoaded = true;
 
     const domain = () => (settings.domain === 'custom' ? cleanDomain(settings.custom) : settings.domain) || DEFAULTS.domain;
