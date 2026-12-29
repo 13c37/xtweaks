@@ -5,7 +5,7 @@ userscript that bundles the author's x tweaks (xembed, xsave and twOpenOriginalI
 ## git and prs
 
 - work on a branch, open a pr, squash-merge it once ci is green (title = pr title), then delete the branch.
-- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and every module's playwright suite on every pr, plants known bugs that the volume, filter and spots suites must catch, plus actionlint on the workflows.
+- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and every module's playwright suite on every pr, plants known bugs that the suites must catch, plus actionlint on the workflows.
 - pin actions to a commit sha with the version as a comment (`uses: actions/checkout@<sha> # v7.0.1`).
 - lasting decisions go into this file or `docs/` in the same pr that makes them.
 
@@ -50,7 +50,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### tests
 
-- run `node build.js`, then every `tests/<module>/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)). after a change to embed, save, viewer or drag also `node tests/faults.js <module>`: ci only runs it for volume, filter and spots.
+- run `node build.js`, then every `tests/<module>/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
 - a bug fix comes with a check that fails without it; new behaviour comes with checks. a ported module brings its single script's checks along. the fixtures copy how x builds its pages: when x changes its markup, change the fixture first.
 - a rule or an exception new in a tweak also gets its planted bug in `tests/faults.js` ([tests/README.md](tests/README.md#planted-bugs)): a suite that passes shows nothing about what it doesn't check.
 - `.github/workflows/canary.yml` checks the real x.com and the embed domains once a week, for all of the author's x scripts, and opens an issue labelled `canary` when something they rely on changed (what it checks: [tests/README.md](tests/README.md#live-canary)). only add checks for things that break a script; no feature switch, release or feedback watching.

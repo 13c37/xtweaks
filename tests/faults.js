@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // plants one bug at a time in a copy of xtweaks.user.js and runs that module's suite on it: every bug must be caught.
-// `node tests/faults.js [module]`, after `node build.js`. exit 1: a bug got through, or the list no longer fits the code.
+// `node tests/faults.js [module [1/2]]` (1/2: every 2nd bug, starting with the 1st), after `node build.js`. exit 1: a bug got through, or the list no longer fits the code.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -173,6 +173,11 @@ if (only && !FAULTS[only]) {
   console.error(`no planted bugs for "${only}", only for: ${Object.keys(FAULTS).join(', ')}`);
   process.exit(1);
 }
+const [part, parts] = (process.argv[3] || '1/1').split('/').map(Number);
+if (!(part >= 1 && part <= parts)) {
+  console.error(`no part "${process.argv[3]}", use 1/2 and 2/2`);
+  process.exit(1);
+}
 const source = fs.readFileSync(path.join(ROOT, 'xtweaks.user.js'), 'utf8').replace(/\r\n/g, '\n');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xtweaks-faults-'));
 
@@ -194,6 +199,7 @@ const suite = (module, script, sections, quick) => new Promise((resolve) => {
 
 async function main() {
   const modules = only ? [only] : Object.keys(FAULTS);
+  const planted = Object.fromEntries(modules.map((module) => [module, FAULTS[module].filter((_, i) => i % parts === part - 1)]));
   const problems = [];
   const report = (ok, text) => {
     if (!ok) problems.push(text);
@@ -202,14 +208,14 @@ async function main() {
 
   // a suite that fails without a planted bug would "catch" everything
   for (const module of modules) {
-    const sections = [...new Set(FAULTS[module].flatMap(([, , , names]) => names?.split(',') ?? []))].join(',');
+    const sections = [...new Set(planted[module].flatMap(([, , , names]) => names?.split(',') ?? []))].join(',');
     const { code, failed, err } = await suite(module, path.join(ROOT, 'xtweaks.user.js'), sections);
     if (code === 0) continue;
     console.error(`the ${module} suite fails without a planted bug: ${failed || err}`);
     process.exit(1);
   }
 
-  const jobs = modules.flatMap((module) => FAULTS[module].map((fault, i) => ({ module, fault, file: path.join(dir, `${module}-${i}.user.js`) })));
+  const jobs = modules.flatMap((module) => planted[module].map((fault, i) => ({ module, fault, file: path.join(dir, `${module}-${i}.user.js`) })));
   const work = async () => {
     for (let job; (job = jobs.shift());) {
       const { module, fault: [name, find, put, sections], file } = job;

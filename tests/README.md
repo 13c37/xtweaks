@@ -23,7 +23,7 @@ the viewer suite, by far the longest, is a list of sections (`@section` function
 
 ```
 node build.js
-node tests/faults.js          # or one module: node tests/faults.js volume
+node tests/faults.js          # or one module: node tests/faults.js volume, or half of one: node tests/faults.js viewer 1/2
 ```
 
 plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. there are bugs for every tweak and the self-check (`spots`); the ones for **drag** run on the viewer suite. it fails when
