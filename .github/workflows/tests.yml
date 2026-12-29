@@ -47,17 +47,39 @@ jobs:
           MODULE: ${{ matrix.module }}
           PART: ${{ matrix.part }}
 
+  # plants known bugs in the script: the suites have to notice every one of them
+  faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [volume, filter]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - run: pip install -r tests/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: node tests/faults.js "$MODULE"
+        env:
+          MODULE: ${{ matrix.module }}
+
   # the check the "protect main" ruleset requires: green only when all of them are
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [build, modules]
+    needs: [build, modules, faults]
     if: always()
     steps:
-      - run: test "$BUILD" = success && test "$MODULES" = success
+      - run: test "$BUILD" = success && test "$MODULES" = success && test "$FAULTS" = success
         env:
           BUILD: ${{ needs.build.result }}
           MODULES: ${{ needs.modules.result }}
+          FAULTS: ${{ needs.faults.result }}
 
   actionlint:
     runs-on: ubuntu-latest

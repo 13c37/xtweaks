@@ -62,6 +62,19 @@ async def wheel(pg, sel, dy, times=1):
     await pg.wait_for_timeout(250)
     return await pg.evaluate("[window.__keys, scrollY - window.__y]")
 
+async def fire(pg, *events):
+    """wheel events of our own on the mute button, for what a real wheel can't send here; returns (arrow keys x's
+    slider got, whether the last event was taken from the page)"""
+    return await pg.evaluate("""async (events) => {
+      window.__keys = []; let e;
+      for (const init of events) {
+        e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+        document.getElementById('mute').dispatchEvent(e);
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      return [window.__keys, e.defaultPrevented];
+    }""", list(events))
+
 async def step_setup(p, layout, step):
     """the fixture with the volume step set to step; the video starts at 20 %, x's mute button toggles mute"""
     b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
@@ -132,6 +145,15 @@ async def steps(p):
       s.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); return got;
     }""")
     check('S11 a drag longer than 1.5 s keeps its volume', got == 40, got)
+    # x can set the last value of a drag just after the pointer is up
+    got = await pg.evaluate("""async () => {
+      const v = document.querySelector('#player video'), s = document.getElementById('vol');
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      s.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); await wait(1700);
+      s.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); v.volume = 0.3;
+      await wait(50); return Math.round(v.volume * 100);
+    }""")
+    check('S12 a volume set right after a long drag ends is kept', got == 30, got)
     check('S10 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
     b, pg, st = await step_setup(p, 'new', '10')
@@ -185,6 +207,20 @@ async def main():
             check(f'V6 {layout}: small touchpad deltas add up to one step', keys == ['ArrowUp'] and moved == 0, (keys, moved))
             keys, moved = await wheel(pg, '#mute', -300)
             check(f'V6b {layout}: three notches chrome merged into one event: three steps', keys == ['ArrowUp'] * 3 and moved == 0, (keys, moved))
+            for key in ('ctrlKey', 'shiftKey'):
+                keys, taken = await fire(pg, {'deltaY': -100, key: True})
+                check(f'V10 {layout}: the wheel with {key} is left to the browser', keys == [] and not taken, (keys, taken))
+            keys, taken = await fire(pg, {'deltaY': -3, 'deltaMode': 1})
+            check(f'V11 {layout}: a notch in firefox (3 lines) is one step', keys == ['ArrowUp'] and taken, (keys, taken))
+            keys, taken = await fire(pg, *({'deltaY': y} for y in (-40, -40, 40, -40, -40)))
+            check(f'V12 {layout}: a touchpad changing direction starts counting anew', keys == [] and taken, (keys, taken))
+            keys, taken = await fire(pg, {'deltaY': -40})
+            check(f'V13 {layout}: and steps once the new direction adds up', keys == ['ArrowUp'], keys)
+            if layout == 'new':
+                await pg.evaluate("document.getElementById('vol').disabled = true")
+                keys, taken = await fire(pg, {'deltaY': -100})
+                check('V14 new: a disabled slider is left alone', keys == [] and not taken, (keys, taken))
+                await pg.evaluate("document.getElementById('vol').disabled = false")
             # rule 9: an x layer over the control gets the wheel, not the slider below it
             await pg.evaluate("document.getElementById('layer').style.display = 'block'")
             keys, moved = await wheel(pg, '#mute', -100)
