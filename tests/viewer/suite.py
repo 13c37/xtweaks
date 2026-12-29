@@ -254,11 +254,12 @@ async def new_button_and_key(p):
     check('I2 new client: post button opens that post', shots==ids('666',6), shots)
     await close_viewer(pg)
     await ev(pg,"()=>document.querySelector('[data-href=\"/alice/status/333\"]').focus()")
+    await ev(pg,'()=>scrollTo(0,0)')  # focus() scrolls to the post: away again, or it would be the one on screen too
     await pg.keyboard.press('v'); shots=await shown(pg,3)
     check('I3 new client: key v opens the focused post', shots==['333_1','444_1','444_2'], shots)
     await close_viewer(pg)
     # x's own layers (dialogs, menus, pickers) behave as without the script
-    layer="""(role)=>{const img=document.querySelector('#t222 img[src*="_1?"]'),r=img.getBoundingClientRect(),l=document.createElement('div');window.__picked=0;
+    layer="""(role)=>{const img=document.querySelector('#t222 img[src*="_1?"]');img.scrollIntoView({block:'center'});const r=img.getBoundingClientRect(),l=document.createElement('div');window.__picked=0;
       l.id='xlayer';l.setAttribute('role',role);if(role=='dialog')l.setAttribute('aria-modal','true');
       l.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:9;background:#fff`;
       l.innerHTML='<div role="menuitem" tabindex="0">item</div>';l.addEventListener('click',()=>{window.__picked++});document.body.appendChild(l)}"""
@@ -278,6 +279,51 @@ async def new_button_and_key(p):
     await pg.keyboard.press('v'); shots=await shown(pg,3)
     check('Y3 with the layer gone, key v works again', shots==['333_1','444_1','444_2'], shots)
     check('I4 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+@section
+async def new_key_on_screen(p):
+    # ---- W: key v without a selected post, after scrolling (x keeps posts above the screen in the page) ----
+    for q,layout,sel in [(new,'new client','#t%s'),({},'old client','[id="%s"]')]:
+        b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True),**q)
+        await until(pg,"()=>document.querySelector('.twOpenOriginalImageButton')"); await quiet(pg)
+        # 222 fills the top of the screen, a strip of 111 still shows above it
+        await ev(pg,f"()=>scrollTo(0,document.querySelector('{sel % 222}').getBoundingClientRect().top+scrollY-40)"); await quiet(pg)
+        await pg.keyboard.press('v'); got=await shown(pg,1)
+        check(f'W1 {layout}: key v opens the post on screen, not the one scrolled out above it', got==['222_1'], got[:3])
+        if await viewer_open(pg): await close_viewer(pg)
+        await ev(pg,'()=>scrollTo(0,document.body.scrollHeight)'); await quiet(pg)
+        await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
+        check(f'W2 {layout}: no post with photos on screen, key v opens none', not await viewer_open(pg))
+        if await viewer_open(pg): await close_viewer(pg)
+        await ev(pg,'()=>scrollTo(0,0)'); await quiet(pg)
+        await pg.keyboard.press('v'); got=await shown(pg,20)
+        check(f'W3 {layout}: at the top, key v opens the first post', got==ids('111',20), got[:3])
+        check(f'W4 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
+@section
+async def image_page(p):
+    # ---- Z: the photo's own page (pbs.twimg.com), as alt+click opens it ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://pbs.twimg.com')
+    await pg.goto('https://pbs.twimg.com/media/222_1?format=jpg&name=orig'); st['errs'].clear()
+    await until(pg,"()=>document.querySelector('.download-link')")
+    bar=await ev(pg,"()=>{const a=document.querySelector('.download-link');return a&&[a.href,a.download,[...a.parentNode.children].slice(1).map(e=>e.textContent)]}")
+    check('Z1 image page: the bar has the download button and all sizes', bar==['https://pbs.twimg.com/media/222_1?format=jpg&name=orig','222_1-orig.jpg',['thumb','small','900x900','medium','large','orig']], bar)
+    try:
+        async with pg.expect_download(timeout=4000) as d: await pg.keyboard.press('d')
+        name=(await d.value).suggested_filename
+    except PlaywrightTimeoutError: name=None
+    check('Z2 image page: d downloads the photo', name=='222_1-orig.jpg', name)
+    await pg.keyboard.press('c')
+    kind=None
+    for _ in range(40):
+        kind=await ev(pg,"async()=>{try{return (await navigator.clipboard.read())[0]?.types}catch(e){return String(e)}}")
+        if kind==['image/png']: break
+        await pg.wait_for_timeout(100)
+    check('Z3 image page: c copies the photo as png', kind==['image/png'], kind)
+    check('Z4 image page: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
 @section
