@@ -4,7 +4,7 @@
 const Q=new URLSearchParams(location.search);window.__xhr=[];if(Q.get('iframeopen')){window.open=function(u,n){const f=document.createElement('iframe');f.name=n;f.id='__tab';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:99999;background:#fff';document.documentElement.appendChild(f);f.contentWindow.close=function(){f.remove()};return f.contentWindow;};}window.__zip=[];
 window.GM_xmlhttpRequest=(o)=>{__xhr.push(o.url);if(o.responseType=='blob')fetch(o.url).then(async r=>o.onload({status:r.status,response:await r.blob()}),()=>o.onerror({}));};window.GM_download=()=>{};window.JSZip=function(){this.file=(n)=>{__zip.push(n);return this};this.folder=()=>this;this.generateAsync=()=>new Promise(()=>{});};window.saveAs=()=>{};
 </script></head><body><script>if(Q.get("light")){document.write("<style>body{background:#fff!important;color:#000}</style>")}</script>
-<div id="react-root"><div data-testid="primaryColumn">
+<div id="react-root"><main role="main"><div data-testid="primaryColumn"><section role="region">
 <script>
 function post(id,n){let h=`<article role="article" data-testid="tweet" id="${id}"><div lang="en" dir="auto">post ${id}</div><a role="link" href="/u/status/${id}"><time datetime="2026-11-20T10:00:00Z">now</time></a><div class="grid">`;
 for(let i=1;i<=Math.min(n,4);i++)h+=`<a role="link" href="/u/status/${id}/photo/${i}"><div aria-label="Image"><img src="https://pbs.twimg.com/media/${id}_${i}?format=jpg&name=small"></div></a>`;
@@ -15,5 +15,5 @@ fiber('111',20);fiber('222',1);
 // ?repost=1: 111 is a repost, x keeps the original post with the photos inside its data
 if(Q.get('repost')){const p=document.getElementById('111').__reactFiber$test.memoizedProps;p.tweet={legacy:{retweeted_status_result:{result:p.tweet}}};}
 </script>
-</div></div>
+</section></div></main></div>
 </body></html>

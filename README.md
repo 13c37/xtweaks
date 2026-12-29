@@ -163,6 +163,11 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.5.4
+
+- viewer: `v` with no post selected opens the post on screen, not one that was scrolled out above it (twOpenOriginalImage 0.1.70)
+- viewer: a photo opened on its own page (alt + click) has its download bar again, with `d` to download and `c` to copy
+
 ### 0.5.3
 
 - download and embed links: in the row beside an open photo, the counts no longer run into the next icon when the download or copy button is there. rows in the feed look the same as before (xsave 1.8.13, xembed 1.0.19)
