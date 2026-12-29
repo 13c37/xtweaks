@@ -42,7 +42,7 @@ def post(name, who, text='hello there', root=None, reply=None, repost=None, **ex
 HOME = [post('normal', 'alice'), post('ad', 'bob', ad='NoDisclosure'), post('earned', 'bob', ad='Earned'), post('mine', 'me', 'a spoiler of mine', ai=True)]
 post('original', 'carol'); post('original2', 'dave'); post('original3', 'me')
 HOME += [post('repost', 'bob', 'RT', repost='original'), post('myrepost', 'me', 'RT', repost='original2'), post('mypost_reposted', 'bob', 'RT', repost='original3')]
-HOME += [post('word', 'alice', 'a Spoiler &amp; more'), post('part', 'alice', 'spoilers and category'), post('handle', 'spam_bot'), post('name', 'nick'),
+HOME += [post('word', 'alice', 'a Spoiler &amp; more &lt;b&gt;'), post('part', 'alice', 'spoilers and category'), post('handle', 'spam_bot'), post('name', 'nick'),
          post('link', 'alice', 'look https://t.co/spoiler'), post('note', 'alice', 'short', note='long text with a spoiler'), post('japanese', 'alice', '今日のネタバレ注意'),
          post('mention', 'alice', '@spam_bot hi', **{'from': 10}), post('regex', 'alice', 'win 1000 coins, now'), post('ai', 'alice', ai=True), post('paid', 'alice', paid=True),
          post('nodata', None, 'a spoiler without an author')]
@@ -54,6 +54,11 @@ def reply(name, who, text='ok', to='opened'):
 reply('r_stranger', 'stranger'); reply('r_friend', 'friend'); reply('r_op', 'ann'); reply('r_opened', 'ben'); reply('r_gold', 'gold')
 reply('r_plain', 'plain'); reply('r_me', 'me'); reply('r_unknown', 'unknown'); reply('r_word', 'plain', 'spoiler'); reply('r_deep', 'stranger', 'ok', 'r_plain')
 post('elsewhere', 'stranger', 'ok', root='normal', reply='normal'); THREAD.append('elsewhere')
+
+# the opened post answers one x has not loaded, so nothing links it to "above"
+GAPPED = [post('g_root', 'ann'), post('g_above', 'plain', 'a spoiler above', root='g_root', reply='g_root'),
+          post('g_opened', 'ben', root='g_root', replyTo='9999'), post('g_reply', 'plain', 'a spoiler below', root='g_root', reply='g_opened')]
+GAPPED_URL = f"/ben/status/{IDS['g_opened']}"
 
 post('src', 'carol')
 BIG = [post(f'big{i}', 'bob', 'RT', repost='src') for i in range(300)]
@@ -68,7 +73,7 @@ def lists(new):
     else:
         home += single(HOME[-2:])
     thread = f"/ben/status/{IDS['opened']}"
-    return {'/home': home, thread: single(THREAD), '/bob': single(BIG), '/bob/reposts': single(BIG[:5]), '/mixed': single(MIXED), '/i/bookmarks': single(['word', 'normal'])}
+    return {'/home': home, thread: single(THREAD), '/bob': single(BIG), '/bob/reposts': single(BIG[:5]), '/mixed': single(MIXED), '/i/bookmarks': single(['word', 'normal']), '/alice/likes': single(['word', 'normal']), GAPPED_URL: single(GAPPED)}
 THREAD_URL = f"/ben/status/{IDS['opened']}"
 
 def legacy_tweet(p):
@@ -160,7 +165,8 @@ async def filters(p, layout):
         ('handle and name', {**words, 'list': '@spam_bot, crypto nick'}, ['handle', 'name']),
         ('japanese matches inside the text', {**words, 'list': 'ネタバレ'}, ['japanese']),
         ('regex with a comma, next to a broken one', {**words, 'list': r'/(/, /\d{3,4} coins, now/, /x*/, [a'}, ['regex']),
-        ('case-sensitive regex, decoded text', {**words, 'list': '/Spoiler & more/u'}, ['word']),
+        ('case-sensitive regex, decoded text', {**words, 'list': '/Spoiler & more <b>/u'}, ['word']),
+        ('regex with the g flag: every match, not every other one', {**words, 'list': '/spoiler/gi'}, ['word', 'part', 'note', 'child']),
         ('words switched off keep the list unused', {'words': False, 'ads': True, 'list': 'spoiler'}, ['ad']),
     ]
     for i, (name, cfg, want) in enumerate(cases, 2):
@@ -170,9 +176,10 @@ async def filters(p, layout):
         if want: check(f'{layout} {i}b no gaps', await pg.evaluate(GAP) <= 1, await pg.evaluate(GAP))
         await b.close()
 
-    b, pg, st = await setup(p, layout, {**words, 'list': 'spoiler'}, '/i/bookmarks')
-    check(f'{layout} 13 bookmarks are left alone', await hidden(pg, ['word', 'normal']) == [])
-    await b.close()
+    for path in ('/i/bookmarks', '/alice/likes'):
+        b, pg, st = await setup(p, layout, {**words, 'list': 'spoiler'}, path)
+        check(f'{layout} 14 {path} is left alone', await hidden(pg, ['word', 'normal']) == [])
+        await b.close()
 
 async def thread(p, layout):
     b, pg, st = await setup(p, layout, {'verified': True}, THREAD_URL)
@@ -183,6 +190,12 @@ async def thread(p, layout):
     got = await hidden(pg, THREAD)
     check(f'{layout} 21 words: the opened post and what it replies to stay', got == ['r_word'], got)
     check(f'{layout} 22 thread: no page errors, no requests', not st['errs'] and not st['req'], (st['errs'][:2], st['req'][:2]))
+    await b.close()
+
+async def gapped(p, layout):
+    b, pg, st = await setup(p, layout, {'words': True, 'list': 'spoiler'}, GAPPED_URL)
+    got = await hidden(pg, GAPPED)
+    check(f'{layout} 23 a post above the opened one stays, also with a gap in the chain of replies', got == ['g_reply'], got)
     await b.close()
 
 async def lists_scroll(p, layout):
@@ -276,7 +289,10 @@ async def x_web(p):
     check('new 53 a change inside one post looks at that row only', seen == ['tweet-' + IDS['normal']], seen)
 
     # x changes its internals: everything stays visible
-    await pg.evaluate("() => { __records.get = () => { throw new Error('changed'); }; __go('/mixed'); }")
+    await pg.evaluate("(id) => { __records.get = () => { throw new Error('changed'); }; document.querySelector('#t' + id + ' p').append('!'); }", IDS['normal'])
+    await pg.wait_for_timeout(100)
+    check('new 55 a data source that breaks brings hidden posts back', await hidden(pg, ['word', 'note', 'normal']) == [])
+    await pg.evaluate("__go('/mixed')")
     await pg.wait_for_timeout(300)
     check('new 54 a broken data source shows everything', await hidden(pg, MIXED[:4]) == [] and await pg.locator('[data-xt-filter]').count() == 0)
     await b.close()
@@ -327,7 +343,7 @@ async def main():
         async with limit:
             await part(*args)
     async with async_playwright() as p:
-        both = [(part, p, layout) for part in (filters, thread, lists_scroll, lines) for layout in ('new', 'old')]
+        both = [(part, p, layout) for part in (filters, thread, gapped, lists_scroll, lines) for layout in ('new', 'old')]
         await asyncio.gather(*(run(*job) for job in both + [(x_web, p), (settings, p)]))
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

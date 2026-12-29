@@ -19,6 +19,23 @@ python tests/spots/suite.py
 
 the viewer suite, by far the longest, is a list of sections (`@section` functions), each with its own browser, so they run in any order. `--part 2/4` runs every 4th section starting with the 2nd; ci runs the four parts side by side, and a new section lands in one of them by itself.
 
+## planted bugs
+
+```
+node build.js
+node tests/faults.js          # or one module: node tests/faults.js volume
+```
+
+plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. so far for **volume** and **filter**. it fails when
+
+- a bug gets through: add a check that catches it, never drop the bug to get green.
+- a bug's code is no longer in the script exactly once: the module changed, so update the entry in `FAULTS`.
+- a suite fails without a planted bug, or breaks off instead of failing a check.
+
+`FAULTS` in `tests/faults.js` is a list per module: what breaks, the code as it is, the code with the bug. pick bugs a user would notice.
+
+## how the suites work
+
 wait for what should happen (`until`, `still`, `quiet`, `moved` at the top of `tests/viewer/suite.py`), not for a fixed time. a fixed wait is right only where the check is that nothing happens (no viewer after ctrl + click) or where the time itself is tested.
 
 covers:
