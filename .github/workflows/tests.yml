@@ -47,14 +47,19 @@ jobs:
           MODULE: ${{ matrix.module }}
           PART: ${{ matrix.part }}
 
-  # plants known bugs in the script: the suites have to notice every one of them
+  # plants known bugs in the script: the suites have to notice every one of them. two jobs each for the longest lists
   faults:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        module: [volume, filter, spots]
+        module: [embed, drag, volume, filter, spots]
+        include:
+          - { module: save, part: 1/2 }
+          - { module: save, part: 2/2 }
+          - { module: viewer, part: 1/2 }
+          - { module: viewer, part: 2/2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -64,9 +69,10 @@ jobs:
           cache-dependency-path: tests/requirements.txt
       - run: pip install -r tests/requirements.txt
       - run: python -m playwright install --with-deps chromium
-      - run: node tests/faults.js "$MODULE"
+      - run: node tests/faults.js "$MODULE" ${PART:+"$PART"}
         env:
           MODULE: ${{ matrix.module }}
+          PART: ${{ matrix.part }}
 
   # the check the "protect main" ruleset requires: green only when all of them are
   suite:

@@ -9,6 +9,7 @@ stand-ins (jszip and FileSaver too, which the manager loads from @require). Buil
     python tests/viewer/suite.py         # tests ../../xtweaks.user.js
     python tests/viewer/suite.py path/to/other.user.js
     python tests/viewer/suite.py --part 2/4     # only every 4th section, starting with the 2nd (ci runs the parts side by side)
+    python tests/viewer/suite.py --only carousel,old_post     # only the named sections (tests/faults.js)
 """
 import argparse, asyncio, base64, json, os, re, sys, time, urllib.parse
 from pathlib import Path
@@ -19,6 +20,7 @@ CACHE = BASE / '.cache'
 ARGS = argparse.ArgumentParser()
 ARGS.add_argument('script', nargs='?', default=BASE.parent.parent / 'xtweaks.user.js')
 ARGS.add_argument('--part', default='1/1')
+ARGS.add_argument('--only', default='')
 ARGS = ARGS.parse_args()
 SCRIPT = Path(ARGS.script).resolve()
 DELAY = 0.4                 # simulated download time per full-size photo
@@ -206,6 +208,14 @@ async def new_timeline(p):
     await ev(pg,'()=>{scrollTo(0,0);__addPost()}'); await quiet(pg)
     await pg.click(photo('/late/status/1234/photo/2')); got=await shown(pg,2)
     check('F12 new client: post rendered later works too', got==ids('1234',2), got)
+    # x listens for its own shortcuts on the document (l likes, r replies ...)
+    await close_viewer(pg)
+    await ev(pg,"()=>{window.__keys=[];document.addEventListener('keydown',e=>__keys.push(e.key))}")
+    await pg.click(photo('/late/status/1234/photo/1')); await shown(pg,2)
+    for key in 'lrt': await pg.keyboard.press(key)
+    during=await ev(pg,'()=>__keys.splice(0)'); await close_viewer(pg); await ev(pg,'()=>{__keys.length=0}')
+    await pg.keyboard.press('l'); after=await ev(pg,'__keys')
+    check("F14 new client: x's shortcuts do nothing under the open viewer and work again once it is closed", during==[] and after==['l'], (during,after))
     check('F13 new client: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
@@ -284,6 +294,14 @@ async def new_post_page(p):
     seq=await ev(pg,"()=>__lbls")
     check('J8 light bar: [c]copying… in the darker amber, then [c]copied', seq[:2]==['[c]copying… rgb(179, 128, 0)','[c]copied'], seq)
     check('J3 status page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?parent=1',path='/spacex/status/222',**new)
+    await pg.keyboard.press('v'); got=await shown(pg,1); info=await viewer_post(pg)
+    check('J9 status page of a reply: key v opens the opened post, not the photos of the post above it', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got[:3],info))
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?textlink=1',path='/dave/status/777',**new)
+    await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
+    check('J10 status page: a link to a post in the text is not taken for the post itself', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
     await b.close()
 
 @section
@@ -466,6 +484,56 @@ async def new_carousel_settings(p):
     check('L33 reduced motion: a fling does not glide, the carousel snaps to a photo at once', abs(got)<=300 and a[1]==0 and await ev(pg,f"()=>{sc}.style.scrollSnapType")=='', (got,a))
     await b.close()
 
+# a flick from dispatched events with set times, so its speed doesn't depend on the machine: dx px in ms, nothing else runs in between
+FLICK = """([flicks])=>{const s=document.querySelector('#t1010 .overflow-x-auto'),r=s.getBoundingClientRect(),y=r.top+r.height/2,x0=r.left+r.width/2;let t=1000;
+  const send=(type,x)=>{const e=new MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y});Object.defineProperty(e,'timeStamp',{value:t});s.querySelector('img').dispatchEvent(e)};
+  for(const [dx,ms] of flicks){send('mousedown',x0);for(let i=1;i<=5;i++){t+=ms/5;send('mousemove',x0+dx*i/5)}send('mouseup',x0+dx)}
+  return s.scrollLeft}"""
+
+@section
+async def new_carousel_input(p):
+    # what is a drag and what isn't, and what ends a glide
+    async def fresh(q='', **kw):
+        b,ctx,pg,st=await setup(p,q,**kw,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        box=await pg.locator('#t1010 .overflow-x-auto > :nth-child(1)').bounding_box()
+        return b,pg,st,box['x']+box['width']/2,box['y']+box['height']/2
+    b,pg,st,x0,y0=await fresh()
+    await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0-4,y0,steps=2); await pg.mouse.up(); got=await shown(pg,20)
+    check('L37 a click with a mouse that moves 4 px opens the viewer', await viewer_open(pg) and got==ids('1010',20), len(got))
+    if await viewer_open(pg): await close_viewer(pg)
+    await pg.mouse.move(x0,y0); await pg.mouse.down(button='right'); await pg.mouse.move(x0-100,y0,steps=8); await pg.mouse.up(button='right'); await rest(pg); right=await pos(pg)
+    check('L38 the right mouse button does not drag', right==0, right)
+    held=[]
+    for key in ['Control','Shift','Alt','Meta']:
+        await ev(pg,f"()=>{{{sc}.scrollLeft=0}}")
+        await pg.keyboard.down(key); await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0-100,y0,steps=8); held.append(await pos(pg))
+        await pg.mouse.move(100,100); await pg.mouse.up(); await pg.keyboard.up(key)  # let go elsewhere: no click on the photo
+    check('L39 with ctrl, shift, alt or cmd held the mouse does not drag', held==[0,0,0,0], held)
+    check('L40 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,pg,st,x0,y0=await fresh()
+    await pg.evaluate(FLICK,[[[-100,1000]]]); await rest(pg)
+    await pg.click('#t1010 .overflow-x-auto > :nth-child(2)'); got=await shown(pg,20)
+    check('L41 a drag that ends without a click does not swallow the next one', await viewer_open(pg) and got==ids('1010',20), len(got))
+    if await viewer_open(pg): await close_viewer(pg)
+    await ev(pg,f"()=>{{{sc}.scrollLeft=0}}"); await rest(pg)
+    await pg.evaluate(FLICK,[[[-30,100]]]); await rest(pg); slow=await pos(pg)
+    await ev(pg,f"()=>{{{sc}.scrollLeft=0}}"); await rest(pg)
+    await pg.evaluate(FLICK,[[[-90,30],[-30,100]]]); await rest(pg); both=await pos(pg)
+    check('L42 a slow flick during a fast glide keeps the speed the carousel had', slow<150 and both>120+400, (slow,both))
+    await ev(pg,f"()=>{{{sc}.scrollLeft=0}}"); await rest(pg)
+    # in one go inside the page: glide for a few frames, turn the wheel, look again later
+    await pg.evaluate(FLICK,[[[-90,30]]]); w=await ev(pg,f"""async()=>{{const s={sc},frames=(n)=>new Promise(d=>{{const f=()=>n--?requestAnimationFrame(f):d();f()}});await frames(4);const gliding=s.scrollLeft;
+        s.dispatchEvent(new WheelEvent('wheel',{{bubbles:true,deltaY:1}}));const at=s.scrollLeft;await frames(30);return [gliding,at,s.scrollLeft]}}""")
+    check('L43 the wheel stops a glide where it is', 90<w[0]<600 and w[2]==w[1], w)
+    await b.close()
+    for q,name in [('','no snap'),('?snap=1&slides=1','snap')]:
+        b,pg,st,x0,y0=await fresh(q,reduced_motion='reduce')
+        now=await pg.evaluate(FLICK,[[[-90,30]]]); await rest(pg); later=await ev(pg,f'()=>{sc}.scrollLeft')
+        check(f'L44 reduced motion, {name}: a fling is at rest the moment the mouse lets go', now==later and (await on_photo(pg) if q else now==90), (now,later))
+        await b.close()
+
 # dragging is a tweak of its own (src/modules/drag.js): it works without the viewer, and the viewer without it
 def mods(**on): return '?mods='+urllib.parse.quote(json.dumps(on))
 SWITCHES = "()=>['viewer','drag'].map(k=>document.querySelector(`[data-key=${k}]`).checked)"
@@ -623,7 +691,12 @@ async def new_typing(p):
     await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
     val=await ev(pg,"()=>document.getElementById('q').value")
     check('M1 key v in a search box types a v, no viewer', not await viewer_open(pg) and val=='v', val)
-    await ev(pg,"()=>{document.getElementById('q').remove();document.querySelector('[data-href=\"/alice/status/333\"]').focus()}")
+    await ev(pg,"()=>{document.getElementById('q').remove();const e=document.createElement('div');e.contentEditable='true';e.setAttribute('role','textbox');e.id='rich';document.body.prepend(e);e.focus()}")
+    await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
+    val=await ev(pg,"()=>document.getElementById('rich').textContent")
+    check('M5 key v while writing a post (rich text box) types a v, no viewer', not await viewer_open(pg) and val=='v', val)
+    if await viewer_open(pg): await close_viewer(pg)
+    await ev(pg,"()=>{document.getElementById('rich').remove();document.querySelector('[data-href=\"/alice/status/333\"]').focus()}")
     await pg.keyboard.press('Control+v'); await pg.wait_for_timeout(600)
     check('M2 ctrl+v is left to the browser', not await viewer_open(pg))
     await pg.click(photo('/nasa/status/111/photo/1')); await pg.wait_for_timeout(150); await close_viewer(pg)
@@ -795,6 +868,16 @@ async def carousel(p):
     for x in range(400,460,10): await pg.mouse.move(x,400)
     await pg.mouse.up(); await settle(); s8=await status(pg); x8=await ev(pg,shift)
     check('V15 carousel: a short drag snaps back', s8=='5 / 20' and x8==-4*1280 and await viewer_open(pg), (s8,x8))
+    ends=[]
+    for go,x0,x1 in (('j',1000,300),('k',300,1000)):
+        for _ in range(20):
+            if await status(pg)==('20 / 20' if go=='j' else '1 / 20'): break
+            await pg.keyboard.press(go); await pg.wait_for_timeout(60)
+        await settle(); ends.append(await status(pg))
+        await pg.mouse.move(x0,400); await pg.mouse.down(); await pg.mouse.move(x1,400,steps=12); await pg.mouse.up(); await settle()
+        ends.append(await status(pg))
+    check('V22 carousel: a drag past the last or first photo stays there', ends==['20 / 20','20 / 20','1 / 20','1 / 20'], ends)
+    await close_viewer(pg); await pg.click('[id="111"] a[href$="/photo/4"] img'); await ready(pg); await pg.keyboard.press('j'); await settle()
     await pg.keyboard.press('s'); await pg.keyboard.press('s'); await moved(pg)
     size=await ev(pg,f"()=>[...document.querySelectorAll('{HD} .help-item')].map(e=>e.textContent).find(t=>t.startsWith('[s]'))")
     await pg.mouse.move(640,400); await pg.mouse.wheel(0,200); await settle()
@@ -841,6 +924,11 @@ async def size_switch(p):
 
 @section
 async def old_post(p):
+    # a repost: x keeps the original post, with the photos, inside the repost's data
+    b,ctx,pg,st=await setup(p,'?repost=1')
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); got=await shown(pg,20)
+    check('A0 a repost opens with every photo of the original post, though 4 are on the page', got==ids('111',20), (len(got),got[:5]))
+    await b.close()
     # ---- A: 20-photo post, dark ----
     b,ctx,pg,st=await setup(p)
     st['reqs'].clear(); st['t0']=time.time()
@@ -1036,6 +1124,10 @@ async def main():
   part, parts = map(int, ARGS.part.split('/'))
   if not 1 <= part <= parts: sys.exit(f'--part {ARGS.part}: no such part')
   sections = SECTIONS[part-1::parts]
+  if ARGS.only:
+    only = ARGS.only.split(',')
+    if unknown := set(only) - {run.__name__ for run in SECTIONS}: sys.exit(f'--only: no section {", ".join(sorted(unknown))}')
+    sections = [run for run in SECTIONS if run.__name__ in only]
   async with async_playwright() as p:
     for run in sections:
       t=time.time(); await run(p); print(f'---- {run.__name__}: {time.time()-t:.1f}s', flush=True)

@@ -12,6 +12,8 @@ return h+'</div><div role="group"><div data-testid="reply">reply</div><div data-
 let out='';for(let k=0;k<5;k++)out+='<p>filler '+k+'</p>';out+=post('111',20);out+=post('222',1);for(let k=0;k<40;k++)out+='<p>filler post text '+k+'</p>';document.write(out);
 function fiber(id,n){const el=document.getElementById(id);el['__reactFiber$test']={memoizedProps:{tweet:{legacy:{extended_entities:{media:Array.from({length:n},(_,i)=>({type:'photo',media_url_https:`https://pbs.twimg.com/media/${id}_${i+1}.jpg`}))}}}}};}
 fiber('111',20);fiber('222',1);
+// ?repost=1: 111 is a repost, x keeps the original post with the photos inside its data
+if(Q.get('repost')){const p=document.getElementById('111').__reactFiber$test.memoizedProps;p.tweet={legacy:{retweeted_status_result:{result:p.tweet}}};}
 </script>
 </div></div>
 </body></html>
