@@ -35,6 +35,9 @@ const FAULTS = {
     ['old layout: ctrl + c on a focused post does nothing', "|| base.closest('article');", ';'],
     ['new layout: ctrl + c on a focused post does nothing', "base.querySelector(':scope > article') || base", 'base'],
     ['a preset domain that is gone stays', 'settings.domain = DEFAULTS.domain;', ';'],
+    ['beside an open photo the copy button pushes the counts into the next icon', "toggleAttribute('data-xt-embed-tight', contentRect.width < TIGHT)", "toggleAttribute('data-xt-embed-tight', false)"],
+    ['a wide row closes up too (copy button)', "toggleAttribute('data-xt-embed-tight', contentRect.width < TIGHT)", "toggleAttribute('data-xt-embed-tight', true)"],
+    ['a row stays closed up without the copy button', "bar.removeAttribute('data-xt-embed-tight');", ''],
   ],
   save: [
     ['the smallest video is saved', '(b.bitrate || 0) - (a.bitrate || 0)', '(a.bitrate || 0) - (b.bitrate || 0)'],
@@ -63,6 +66,9 @@ const FAULTS = {
     ['the frame rate setting is ignored', "settings.gifFps === 'auto' ? autoDelay", 'true ? autoDelay'],
     ['photos on the page are no last resort', 'if (!jobs.length) jobs = domPhotos(article);', ''],
     ['the button sits at the end of the bar', 'if (slot) slot.after(btn);\n          else bar.append(btn);', 'bar.append(btn);'],
+    ['beside an open photo the download button pushes the counts into the next icon', "toggleAttribute('data-xt-save-tight', contentRect.width < TIGHT)", "toggleAttribute('data-xt-save-tight', false)"],
+    ['a wide row closes up too (download button)', "toggleAttribute('data-xt-save-tight', contentRect.width < TIGHT)", "toggleAttribute('data-xt-save-tight', true)"],
+    ['a row stays closed up without the download button', "bar.removeAttribute('data-xt-save-tight');", ''],
   ],
   viewer: [
     ['old layout: photos x has not drawn are missing', "if ( props && props.tweet && ( typeof props.tweet == 'object' ) ) {", 'if ( false ) {', 'old_post,old_later_photo,carousel'],

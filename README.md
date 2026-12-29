@@ -163,6 +163,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.5.3
+
+- download and embed links: in the row beside an open photo, the counts no longer run into the next icon when the download or copy button is there. rows in the feed look the same as before (xsave 1.8.13, xembed 1.0.19)
+
 ### 0.5.2
 
 - filter: when x moves the post data the filter reads (new layout), the script now writes one line to the browser console instead of the filter just doing nothing. posts that simply have no data don't trigger it
