@@ -5,7 +5,7 @@ userscript that bundles the author's x tweaks (xembed, xsave and twOpenOriginalI
 ## git and prs
 
 - work on a branch, open a pr, squash-merge it once ci is green (title = pr title), then delete the branch.
-- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and every module's playwright suite on every pr, plants known bugs that the volume and filter suites must catch, plus actionlint on the workflows.
+- ci (`.github/workflows/tests.yml`) checks that `xtweaks.user.js` is what `src/` builds, runs `node --check` and every module's playwright suite on every pr, plants known bugs that the volume, filter and spots suites must catch, plus actionlint on the workflows.
 - pin actions to a commit sha with the version as a comment (`uses: actions/checkout@<sha> # v7.0.1`).
 - lasting decisions go into this file or `docs/` in the same pr that makes them.
 

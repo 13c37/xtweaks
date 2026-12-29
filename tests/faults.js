@@ -36,6 +36,18 @@ const FAULTS = {
     ['an error does not stop the filter', "'filter: stopped, reload x to try again', err);", "'filter: stopped, reload x to try again', err); return;"],
     ['&lt; is not decoded', ".replace(/&lt;/g, '<')", ''],
   ],
+  // the self-check, in the core and in the filter
+  spots: [
+    ['posts without data are not noticed', 'inData((posts) => posts.some(Boolean))', 'inData(() => true)'],
+    ['one post without data is a false alarm', 'inData((posts) => posts.some(Boolean))', 'inData((posts) => posts.every(Boolean))'],
+    ['a missing account is not noticed', '!!findViewer()?.handle : null', 'true : null'],
+    ['logged-out post pages are a false alarm', ": null), onHome)]", ': null))]'],
+    ['a long post hides that the text is gone', "hasText: typeof full === 'string'", "hasText: typeof (note ?? full) === 'string'"],
+    ['own posts are a false alarm about follows', 'post && !same(post.user, me)', 'post'],
+    ['blue checks are looked for where the filter does nothing', '}, () => !onHome())]', '})]'],
+    ['an error in x\'s data is not noticed', 'posts.some(Boolean))() ?? false', 'posts.some(Boolean))()'],
+    ['an error in x\'s data gives a line per check', 'return here() ? test(readPage()) : null;\n        } catch {\n          return null;', 'return here() ? test(readPage()) : null;\n        } catch {\n          return false;'],
+  ],
 };
 
 const ROOT = path.dirname(__dirname);

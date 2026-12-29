@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.5.1
+// @version      0.5.2
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, carousel drag, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
@@ -69,7 +69,8 @@
    */
   /**
    * something a module must find on x's pages to work
-   * @typedef {[message: string, place: string, found: () => boolean]} Spot  place: selector of what has the spot in it
+   * @typedef {[message: string, place: string, found: () => boolean | null]} Spot  place: selector of what has the spot in it;
+   *   found: null when this page can't tell
    */
   /** @type {Module[]} */
   const MODULES = [];
@@ -137,8 +138,9 @@
         for (const [message, place, found] of running[mod.id]?.spots?.() || []) {
           const key = `${mod.id}: ${message}`;
           if (settled.has(key)) continue;
-          if (!PAGES.test(location.pathname) || document.querySelectorAll(place).length < PLACES) misses.delete(key);
-          else if (found()) settled.add(key);
+          const there = PAGES.test(location.pathname) && document.querySelectorAll(place).length >= PLACES ? found() : null;
+          if (there === null) misses.delete(key);
+          else if (there) settled.add(key);
           else {
             misses.set(key, (misses.get(key) || 0) + 1);
             if (misses.get(key) < TIMES) continue;
@@ -7991,6 +7993,12 @@
         return null;
       }
 
+      /** the relay store as it is now, new layout */
+      function readStore(rows) {
+        env ??= findEnv(rows.find((row) => row.firstElementChild)?.firstElementChild);
+        records = env?.getStore().getSource() ?? null;
+      }
+
       function readUser(user) {
         if (!user) return null;
         return {
@@ -8001,6 +8009,7 @@
           blue: (get(user, 'verification', 'is_blue_verified') ?? user.is_blue_verified) === true
             && !(get(user, 'verification', 'verified_type') ?? get(user, 'legacy', 'verified_type')),
           following: get(user, 'relationship_perspectives', 'following') ?? get(user, 'legacy', 'following'),
+          hasBlue: typeof (get(user, 'verification', 'is_blue_verified') ?? user.is_blue_verified) === 'boolean',
         };
       }
 
@@ -8011,12 +8020,13 @@
         const reposted = get(t, 'legacy', 'retweeted_status_results') ?? get(t, 'legacy', 'retweeted_status_result');
         const note = get(t, 'note_tweet', 'note_tweet_results', 'result', 'text');
         const from = get(t, 'details', 'display_text_range') ?? get(t, 'legacy', 'display_text_range');
-        const full = get(t, 'details', 'full_text') ?? get(t, 'legacy', 'full_text') ?? '';
+        const full = get(t, 'details', 'full_text') ?? get(t, 'legacy', 'full_text');
         return {
           id: t.rest_id,
           user: readUser(get(t, 'core', 'user_results', 'result')),
           // short links are random letters, and the names a reply starts with are not shown
-          text: (note ?? full.slice(from?.[0] || 0)).replace(/https:\/\/t\.co\/\w+/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),
+          text: (note ?? (full ?? '').slice(from?.[0] || 0)).replace(/https:\/\/t\.co\/\w+/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),
+          hasText: typeof full === 'string',
           replyTo: get(t, 'reply_to_results', 'rest_id') ?? get(t, 'legacy', 'in_reply_to_status_id_str'),
           root: get(t, 'legacy', 'conversation_id_str'),
           ai: get(t, 'content_disclosure', 'ai_generated_disclosure', 'has_ai_generated_media') === true,
@@ -8278,10 +8288,7 @@
         rows = [...rows].filter((row) => row.isConnected);
         if (!rows.length) return;
         try {
-          if (!oldLayout()) {
-            env ??= findEnv(rows.find((row) => row.firstElementChild)?.firstElementChild);
-            records = env?.getStore().getSource() ?? null;
-          }
+          if (!oldLayout()) readStore(rows);
           viewer = (records || oldLayout()) ? findViewer() ?? viewer : null;
           thread = readThread();
           let read = rows.map((row) => {
@@ -8377,6 +8384,43 @@
         .xt-filter-line button:hover, .xt-filter-line button:focus-visible { text-decoration: underline; }
       `);
 
+      // ── self-check: is x's data still where the filters read it, new layout ───
+      // a post may lack data, so one post that has it is enough. fields most posts don't have (ads, reposts, labels) can't
+      // be checked: a renamed one looks like a post without it
+      const POST = `:is(${ROW}) article:not(article article):has(a[href*="/status/"])`;
+      const onHome = () => /^\/home\/?$/.test(location.pathname);
+      /** the posts on the page as the filters read them; null in place of a post without data */
+      function readPage() {
+        const rows = [...document.querySelectorAll(ROW)];
+        readStore(rows);
+        return [...document.querySelectorAll(POST)].map((a) => {
+          const post = records && readArticle(a, a.closest(ROW))?.post;
+          return post?.user?.handle ? post : null;
+        });
+      }
+      /** a spot's answer from the page's posts; an error in x's internals must not stop the other spots */
+      const inData = (test, here = () => true) => () => {
+        try {
+          return here() ? test(readPage()) : null;
+        } catch {
+          return null;
+        }
+      };
+      /** null with fewer than three posts to tell from */
+      const some = (posts, has) => (posts.length < 3 ? null : posts.some(has));
+      const dataSpots = () => [
+        ['data of the posts not found', POST, () => inData((posts) => posts.some(Boolean))() ?? false],
+        // logged-out visitors see post pages too, but no home feed
+        ['your account not found in x\'s data', POST, inData((posts) => (posts.some(Boolean) ? !!findViewer()?.handle : null), onHome)],
+        settings.words && ['text of the posts not found', POST, inData((posts) => some(posts.filter(Boolean), (post) => post.hasText))],
+        settings.verified && ['blue checks or follows not found', POST, inData((posts) => {
+          const me = findViewer();
+          if (!me) return null;
+          const others = posts.filter((post) => post && !same(post.user, me));
+          return some(others, ({ user }) => user.hasBlue && typeof user.following === 'boolean');
+        }, () => !onHome())],
+      ].filter(Boolean);
+
       apply();
       // the word list saves with every key: wait until typing stops, or half a word hides posts
       let typing;
@@ -8389,7 +8433,7 @@
           typing = setTimeout(apply, wait);
         },
         spots: () => (active ? [['rows of the post list not found', 'article:has(a[href*="/status/"])',
-          () => !!document.querySelector(`:is(${ROW}) article`)]] : []),
+          () => !!document.querySelector(`:is(${ROW}) article`)], ...(oldLayout() ? [] : dataSpots())] : []),
       };
     }
   })());
