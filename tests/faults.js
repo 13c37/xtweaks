@@ -46,7 +46,7 @@ const FAULTS = {
     ['own posts are a false alarm about follows', 'post && !same(post.user, me)', 'post'],
     ['blue checks are looked for where the filter does nothing', '}, () => !onHome())]', '})]'],
     ['an error in x\'s data is not noticed', 'posts.some(Boolean))() ?? false', 'posts.some(Boolean))()'],
-    ['an error in x\'s data stops the other checks', 'return here() ? test(readPage()) : null;\n        } catch {\n          return null;', 'return here() ? test(readPage()) : null;\n        } catch (err) {\n          throw err;'],
+    ['an error in x\'s data gives a line per check', 'return here() ? test(readPage()) : null;\n        } catch {\n          return null;', 'return here() ? test(readPage()) : null;\n        } catch {\n          return false;'],
   ],
 };
 
