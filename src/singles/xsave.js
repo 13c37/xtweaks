@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xsave
 // @namespace    https://github.com/13c37/xsave
-// @version      1.8.12
+// @version      1.8.13
 // @description  download x (twitter) photos, videos and gifs in original quality · old and new layout
 // @author       13c37
 // @license      MIT

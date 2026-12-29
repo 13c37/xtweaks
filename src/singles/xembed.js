@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xembed
 // @namespace    https://github.com/13c37/xembed
-// @version      1.0.18
+// @version      1.0.19
 // @description  copy x (twitter) links that embed in discord and telegram · old and new layout
 // @author       13c37
 // @license      MIT

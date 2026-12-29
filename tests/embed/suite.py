@@ -467,11 +467,55 @@ async def modules(p):
     check('M12 saved in another tab: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+async def row(pg, pid):
+    """an action row: [smallest distance from a count to the next icon, width of share, width of the script's button, how far the last icon sticks out]"""
+    return await ev(pg, """(id) => {
+        const bar = document.querySelector(`#t${id} .side`);
+        const icons = [...bar.querySelectorAll('svg')].map((s) => s.getBoundingClientRect());
+        const text = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+        const gaps = [...bar.querySelectorAll('.n')].map((n) => { const t = text(n); return Math.min(...icons.filter((i) => i.right > t.right).map((i) => i.left - t.right)); });
+        const width = (s) => Math.round(bar.querySelector(s).getBoundingClientRect().width);
+        return [Math.round(Math.min(...gaps)), width('.share'), width('.xt-embed-btn'), Math.max(0, Math.round(icons.at(-1).right - bar.getBoundingClientRect().right))];
+    }""", pid)
+
+# ── the narrow row beside an open photo ──────────────────────────────────────
+async def narrow(p):
+    b, pg, st = await setup(p, 'new', query=cfg(button=True))
+    pid = '1002'
+    await ev(pg, "(id) => __side(id, ['377', '216', '4.5K', '1.5K'])", pid)
+    # with a second added button, as when both tweaks (or both single scripts) are on
+    await ev(pg, "(id) => document.querySelector(`#t${id} .side`).insertAdjacentHTML('beforeend', '<div class=\"other\" style=\"flex:none;width:26px\"><svg style=\"width:20px;height:20px\"></svg></div>')", pid); await pg.wait_for_timeout(200)
+    got = await row(pg, pid)
+    check('W1 beside an open photo, with two added buttons: no count runs into the next icon', got[0] >= 5 and got[3] == 0, got)
+    await ev(pg, "(id) => document.querySelectorAll(`#t${id} .n`).forEach((n) => { n.textContent = '12.3K'; })", pid); await pg.wait_for_timeout(200)
+    got = await row(pg, pid)
+    check('W2 beside an open photo: five-character counts fit too', got[0] >= 0 and got[3] == 0, got)
+    await ev(pg, "(id) => { document.querySelector('.other').remove(); document.getElementById(`t${id}`).style.width = '600px'; }", pid); await pg.wait_for_timeout(200)
+    got = await row(pg, pid)
+    check("W3 a wide row keeps x's own spacing, also when it was narrow before", got[1:3] == [40, 40], got)
+    await ev(pg, "(id) => { document.getElementById(`t${id}`).style.width = '318px'; }", pid); await pg.wait_for_timeout(200)
+    got = await row(pg, pid)
+    check('W4 a wide row that gets narrow closes up', got[0] >= 0 and got[1] < 40, got)
+    # x takes share away: the button goes, and the row is x's own again
+    await ev(pg, "(id) => document.querySelector(`#t${id} .share`).removeAttribute('data-engagement-action')", pid)
+    await ev(pg, "(id) => { const s = document.querySelector(`#t${id} .share`); s.removeAttribute('aria-label'); s.after(document.createElement('i')); }", pid); await pg.wait_for_timeout(300)
+    got = await ev(pg, "(id) => { const bar = document.querySelector(`#t${id} .side`); return [!!bar.querySelector('.xt-embed-btn'), getComputedStyle(bar.querySelector('.cell')).flexGrow]; }", pid)
+    check("W5 without the copy button the row is x's own again", got == [False, '1'], got)
+    check('W6 no page errors', not st['errs'], st['errs'])
+    await b.close()
+
+    b, pg, st = await setup(p, 'old', query=cfg(button=True))
+    before = await ev(pg, "() => document.querySelector('.xt-embed-btn').getBoundingClientRect().width")
+    await ev(pg, "() => { const bar = document.querySelector('.xt-embed-btn').parentElement; bar.style.width = '318px'; }"); await pg.wait_for_timeout(200)
+    got = await ev(pg, "() => document.querySelector('.xt-embed-btn').getBoundingClientRect().width")
+    check("W7 old layout: a narrow row keeps the button at x's size", got == before == 36, [before, got])
+    await b.close()
+
 async def main():
     async with async_playwright() as p:
         await layout_checks(p, 'new')
         await layout_checks(p, 'old')
-        for part in (viewer, rules, domains, gifs, settings, modules, second_copy):
+        for part in (viewer, narrow, rules, domains, gifs, settings, modules, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

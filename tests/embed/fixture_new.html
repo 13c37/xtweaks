@@ -12,6 +12,15 @@ article article{width:auto}
 [role=dialog]{position:fixed;inset:0;background:#000c;display:flex;align-items:flex-end;justify-content:center}
 [role=menu]{position:fixed;top:40px;right:40px;background:#000;border:1px solid #333}
 [role=menuitem]{display:flex;gap:8px;padding:12px;cursor:pointer}
+/* the row beside an open photo, as seen live on 29 dec 2026: equal cells, a pill with 12px padding in each */
+.side{display:flex;justify-content:space-between;align-items:center;margin:0 -8px}
+.side .cell{display:block;flex:1 1 0%;min-width:0}
+.side .end{display:flex;flex-shrink:0}
+.side .x{all:unset;display:inline-flex}
+.side .pill{display:flex;align-items:center;height:40px;padding:0 12px;font-size:13px}
+.side .share,.side .share .pill{width:40px;box-sizing:border-box;flex-shrink:0;justify-content:center;padding:0}
+.side .x svg{width:20px;height:20px;flex:none;color:rgb(113, 118, 123);fill:currentColor}
+.side .n{padding-left:4px}
 </style></head>
 <body><div id="timeline"></div>
 <script>
@@ -54,6 +63,14 @@ const post = (p) => {
   const html = `<div role="link" tabindex="0" data-href="/${p.user}/status/${p.id}"><a aria-hidden="true" href="/${p.user}/status/${p.id}"></a>
     <article id="t${p.id}">${head(p)}<p>post ${p.id}</p>${p.id === '1001' ? player('g1', 'src="https://video.twimg.com/tweet_video/HaPJ_SLX-A1.mp4" poster="https://pbs.twimg.com/tweet_video_thumb/HaPJ_SLX-A1?format=jpg&name=small"', 'GIF') : p.id === '1004' ? player('v1', 'src="blob:https://x.com/1" poster="https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg"', '01:03') : ''}${quote(p.quote)}${actions(p.noCounts ? '' : undefined)}</article></div>`;
   return p.nested ? `<article class="outer">${html}</article>` : html;
+};
+// the post beside an open photo: its row is 334 px wide there (350 with the row's own margin). swaps a post's row for that one
+window.__side = (id, counts, width = 318) => {
+  const article = document.getElementById(`t${id}`);
+  article.style.width = `${width}px`;
+  const pill = (n) => `<span class="pill">${icon()}${n ? `<span class="n">${n}</span>` : ''}</span>`;
+  article.querySelector('.bar').outerHTML = `<div class="side" role="group">${['reply', 'retweet', 'like'].map((a, i) => `<div class="cell" data-engagement-action="${a}"><button class="x">${pill(counts[i])}</button></div>`).join('')}
+    <div class="end"><div data-engagement-action="bookmark"><button class="x">${pill(counts[3])}</button></div><button class="x share" data-engagement-action="share" aria-label="Share">${pill('')}</button></div></div>`;
 };
 const bare = Q.get('bare') ? `<div role="link" tabindex="0" data-href="/dave/status/1005" id="bare"><p>post 1005</p>${actions()}</div>` : '';
 const profile = /^\/\w+$/.test(location.pathname) && location.pathname !== '/home'

@@ -19,6 +19,8 @@ every script resolves "which post is this" in the same order:
 
 buttons added to a post's action row go right after share, in this order: download (xsave), copy embed link (xembed), open image (twOpenOriginalImage). download stays next to share: the two look and belong together. each copies share's size, hit area and colour from the live page, so the row looks like x's own, whichever scripts are installed.
 
+x-web gives the cells of a row equal shares of what is left. in a narrow row (under 470 px, like the 334 px beside an open photo) an added button would push the counts into the next icon, so there the script that adds one makes the cells as wide as their content and moves the icons closer. a wide row keeps x's own spacing, and a row that loses its added button is x's own again.
+
 ## 4. feedback right away, "failed" only when it failed
 
 - every action shows its state the moment it starts (`copying…`, the spinner), so the user can move on.

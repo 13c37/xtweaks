@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.5.2
+// @version      0.5.3
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, carousel drag, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
@@ -556,7 +556,7 @@
 
   // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
   // also built into the single script xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-  // in sync with xembed 1.0.18
+  // in sync with xembed 1.0.19
   defineModule((() => {
     const DOMAINS = [
       ['vxtwitter.com', 'vxtwitter.com'],
@@ -819,17 +819,34 @@
         unstyled = [];
       }
 
+      // a narrow row on x-web (the post beside an open photo): x gives every cell the same share of the width, so an added
+      // button pushes the counts into the next icon. there the cells are as wide as their content and the icons sit closer.
+      // 470 px: where x's icons, five-character counts and two added buttons stop fitting at x's own spacing
+      const TIGHT = 470;
+      const rows = new ResizeObserver((entries) => {
+        for (const { target, contentRect } of entries) target.toggleAttribute('data-xt-embed-tight', contentRect.width < TIGHT);
+      });
+
+      function fitRow(bar, on) {
+        if (on && bar.querySelector(':scope > [data-engagement-action]')) return rows.observe(bar);
+        rows.unobserve(bar);
+        bar.removeAttribute('data-xt-embed-tight');
+      }
+
       function processBar(bar) {
         let btn = bar.querySelector(':scope > .xt-embed-btn');
-        if (!settings.button) return btn?.remove();
-        const share = [...bar.querySelectorAll('button, [role="button"]')].find(isShare);
-        if (!share || !postAt(share)) return btn?.remove();
+        const share = settings.button && [...bar.querySelectorAll('button, [role="button"]')].find(isShare);
+        if (!share || !postAt(share)) {
+          if (btn) fitRow(bar, false);
+          return btn?.remove();
+        }
         if (!btn) {
           btn = createButton('xt-embed-btn', 'embed', (el) => copy(postAt(el)));
           // shared order after share: download (save), copy embed (embed), open image (viewer)
           let slot = [...bar.children].find((c) => c.contains(share));
           while (slot?.nextElementSibling?.matches('.xt-save-btn, .xsave-btn')) slot = slot.nextElementSibling;
           slot ? slot.after(btn) : bar.append(btn);
+          fitRow(bar, true);
         }
         if (!('styled' in btn.dataset)) unstyled.push([btn, share]);
       }
@@ -942,6 +959,10 @@
           color: var(--xt-color, rgb(113, 118, 123)); cursor: pointer; flex: none;
           transition: color .2s, background-color .2s; }
         .xt-embed-btn:hover, .xt-embed-btn:focus-visible { color: rgb(29, 155, 240); background-color: rgba(29, 155, 240, .1); }
+        [data-xt-embed-tight] > [data-engagement-action] { flex: 0 1 auto; }
+        [data-xt-embed-tight] [data-engagement-action] > button > :first-child { padding-inline: 3px; }
+        [data-xt-embed-tight] button[data-engagement-action="share"], [data-xt-embed-tight] button[data-engagement-action="share"] > :first-child { width: 30px; min-width: 0; padding-inline: 0; }
+        [data-xt-embed-tight] > .xt-embed-btn { width: 26px; }
         .xt-embed-btn svg { width: var(--xt-size, 18.75px); height: var(--xt-size, 18.75px); fill: none; stroke: currentColor;
           stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .xt-embed-gif { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -964,7 +985,7 @@
 
   // ── save: a download button on every post with media ───────────────────────
   // also built into the single script xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-  // in sync with xsave 1.8.12
+  // in sync with xsave 1.8.13
   defineModule((() => {
     const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
     /** the file name parts, as buttons under the file name field */
@@ -1560,6 +1581,20 @@
         }
       }
 
+      // a narrow row on x-web (the post beside an open photo): x gives every cell the same share of the width, so an added
+      // button pushes the counts into the next icon. there the cells are as wide as their content and the icons sit closer.
+      // 470 px: where x's icons, five-character counts and two added buttons stop fitting at x's own spacing
+      const TIGHT = 470;
+      const rows = new ResizeObserver((entries) => {
+        for (const { target, contentRect } of entries) target.toggleAttribute('data-xt-save-tight', contentRect.width < TIGHT);
+      });
+
+      function fitRow(bar, on) {
+        if (on && bar.querySelector(':scope > [data-engagement-action]')) return rows.observe(bar);
+        rows.unobserve(bar);
+        bar.removeAttribute('data-xt-save-tight');
+      }
+
       /**
        * article: the post, null for a share row outside any article (media viewer, immersive feed), where the button shows
        * when the row has media and a post. the button goes right after share, before other scripts' buttons
@@ -1573,6 +1608,7 @@
           ? !!article.querySelector(MEDIA_SELECTOR) || [...ids.keys()].some((id) => media.has(id))
           : !!scope && ids.size > 0;
         let btn = bar.querySelector(':scope > .xt-save-btn');
+        const shown = !!btn && !btn.hidden;
         if (!btn) {
           if (!show) return;
           btn = createButton();
@@ -1594,6 +1630,7 @@
           if (btn.dataset.state === 'idle') setState(btn, 'idle');
         }
         btn.hidden = !show;
+        if (show !== shown) fitRow(bar, show);
       }
 
       // x changes the page many times per second, mostly inside one post (counts, media loading): a scan visits only the
@@ -1660,6 +1697,10 @@
           width: var(--xt-save-box, 34.75px); height: var(--xt-save-box, 34.75px); border-radius: 9999px;
           color: var(--xt-save-color, rgb(113, 118, 123)); cursor: pointer; flex: none; pointer-events: auto;
           transition: color .2s, background-color .2s; }
+        [data-xt-save-tight] > [data-engagement-action] { flex: 0 1 auto; }
+        [data-xt-save-tight] [data-engagement-action] > button > :first-child { padding-inline: 3px; }
+        [data-xt-save-tight] button[data-engagement-action="share"], [data-xt-save-tight] button[data-engagement-action="share"] > :first-child { width: 30px; min-width: 0; padding-inline: 0; }
+        [data-xt-save-tight] > .xt-save-btn { width: 26px; }
         .xt-save-btn[hidden] { display: none; }
         .xt-save-btn:hover, .xt-save-btn:focus-visible { color: rgb(29, 155, 240); background-color: rgba(29, 155, 240, .1); }
         .xt-save-btn svg { width: var(--xt-save-size, 18.75px); height: var(--xt-save-size, 18.75px); fill: none; stroke: currentColor;
