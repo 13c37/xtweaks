@@ -70,10 +70,11 @@ published as [script 610378](https://greasyfork.org/en/scripts/610378-xtweaks). 
 
 ### demo
 
-the demo is one film in two cuts: `docs/demo.webp` (wide, 960 px at 60 fps) and `docs/demo-phone.webp` (640 px at 30 fps, for screens up to 560 px and for greasy fork, which shows one plain picture), each with a `-still` for people who turn motion off. it shows dragging the photo row and volume by mouse wheel; the viewer has its own film in twOpenOriginalImage. `docs/settings.webp` is a real capture from a normal browser on x's new layout, dark theme.
+the demo is one film in two cuts: `docs/demo.webp` (16:9, 960 px) and `docs/demo-phone.webp` (4:5, for screens up to 560 px and for greasy fork, which shows one plain picture), each with a `-still` for people who turn motion off. it shows dragging the photo row, the photo viewer, saving all photos, the embed link and volume by mouse wheel; the filter is not in it. `docs/settings.webp` is a real capture from a normal browser on x's new layout, dark theme.
 
-- the look is that of [13c37.dev/projects](https://13c37.dev/projects/): only the post on black, with a short caption in the picture. the demos of xsave and xembed still have the older look (dark frame, steps in a bar) until they get their film.
-- the footage is the real page with the real script, no mock pages. the pointer and captions are laid on top, and the light goes down while photos fly past, so it never flashes more than 3 times a second. the cat is the one exception: it covers the last photo of the post, and the credit line says so.
+- the look: the post is a floating card with coloured light behind it, one colour per feature, and a short caption under it. things the script opens or saves come out in front of the card. the demos of xsave and xembed still have the older look (dark frame, steps in a bar) until they get their film.
+- the pictures come from the real page with the real script: post, buttons, viewer bar, menu, message and volume slider are captures. pointer, captions, light, the `esc` key and the tray with the 20 saved photos are added. never more than 3 flashes a second.
+- in the webps the light behind the card stands still between two features: drifting light makes the files too big, and stronger compression shows blocks in it.
 - the artwork is credited under it, and no account name of ours shows.
 - animated webp, not gif or video: github and greasy fork both show it inline (greasy fork through the `raw.githubusercontent.com` link in `GREASYFORK.md`). replace all four files together and keep each under 5 mb.
 - re-capture when the visible ui of a script changes.
