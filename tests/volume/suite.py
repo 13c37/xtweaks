@@ -122,6 +122,16 @@ async def steps(p):
     await pg.evaluate("document.querySelector('#player video').volume = 0.99")
     await wheel(pg, '#mute', -100)
     check('S9 the volume stops at 100 %', await pg.evaluate(VOL) == 100, await pg.evaluate(VOL))
+    # a long drag: the changes come more than 1.5 s after the pointerdown
+    got = await pg.evaluate("""async () => {
+      const v = document.querySelector('#player video'), s = document.getElementById('vol');
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      s.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); await wait(1700);
+      v.volume = 0.4;
+      await wait(50); const got = Math.round(v.volume * 100);
+      s.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); return got;
+    }""")
+    check('S11 a drag longer than 1.5 s keeps its volume', got == 40, got)
     check('S10 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
     b, pg, st = await step_setup(p, 'new', '10')

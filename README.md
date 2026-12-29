@@ -163,6 +163,12 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 ## changelog
 
+### 0.5.1
+
+- download: a post whose own media the script had missed no longer saves only the quoted post's media (xsave 1.8.11)
+- scroll volume: dragging x's volume slider for longer than 1.5 seconds no longer jumps back to the old volume
+- settings: keys pressed in the open panel no longer reach x's own shortcuts behind it (`?` opened x's shortcut list) (xsave 1.8.11, xembed 1.0.17)
+
 ### 0.5.0
 
 - dragging photo carousels with the mouse is now a tweak of its own with its own switch, **drag photo carousels**, and works with the photo viewer switched off too. if you had switched it off in the viewer's settings, it stays off

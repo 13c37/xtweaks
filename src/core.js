@@ -214,7 +214,8 @@ function openSettings() {
     else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
   };
   const onKey = (e) => {
-    if (e.key === 'Escape') (e.stopPropagation(), close());
+    e.stopPropagation(); // x's shortcuts must not run behind the dialog
+    if (e.key === 'Escape') close();
     else if (e.key === 'Tab') trapTab(e);
   };
   // reset applies at once, so it asks twice
