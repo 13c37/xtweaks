@@ -10,7 +10,7 @@ six tweaks for x (twitter) in one userscript. each has its own switch. works on 
   <source media="(prefers-reduced-motion: reduce) and (max-width: 560px)" srcset="docs/demo-phone-still.webp">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
   <source media="(max-width: 560px)" srcset="docs/demo-phone.webp">
-  <img src="docs/demo.webp" width="960" alt="demo: drag a row of photos on x with the mouse, click one to open it big in the photo viewer and scroll to the next, save all 20 photos with one click, copy a link that embeds, and set the volume of a video with the mouse wheel">
+  <img src="docs/demo.webp" width="800" alt="demo: drag a row of photos on x with the mouse, click one to open it big in the photo viewer and scroll to the next, save all 20 photos with one click, copy a link that embeds, and set the volume of a video with the mouse wheel">
 </picture>
 
 <img src="docs/settings.webp" align="right" width="300" alt="the xtweaks settings panel">

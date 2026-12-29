@@ -1,6 +1,6 @@
 **six tweaks for x (twitter) in one script, each with its own switch.** works on the new x layout (x-web) and the old one.
 
-<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo-phone.webp" width="540" alt="demo: drag a row of photos on x with the mouse, click one to open it big in the photo viewer and scroll to the next, save all 20 photos with one click, copy a link that embeds, and set the volume of a video with the mouse wheel">
+<img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/demo-phone.webp" width="500" alt="demo: drag a row of photos on x with the mouse, click one to open it big in the photo viewer and scroll to the next, save all 20 photos with one click, copy a link that embeds, and set the volume of a video with the mouse wheel">
 
 <sub>demo artwork: @hex_termina, video: @eternalaira</sub>
 
