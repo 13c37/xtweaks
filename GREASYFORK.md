@@ -25,6 +25,7 @@
 ### wheel on volume
 - **scroll** over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step
 - anywhere else the wheel scrolls as usual
+- **sound while scrolling** (off by default): the video on screen plays with sound, one at a time
 
 ### filter
 - hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick (plain or `/regex/`)

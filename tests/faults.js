@@ -142,6 +142,10 @@ const FAULTS = {
     ['the touchpad rest survives a change of direction', 'if (Math.sign(px) !== Math.sign(rest)) rest = 0;', ''],
     ['a disabled slider moves', '!slider || slider.disabled', '!slider'],
     ['all keys in one tick', 'if (i) await Promise.resolve();', ''],
+    ['sound while scrolling ignores its switch', 'if (!settings.sound) {', 'if (false) {'],
+    ['sound before the first click', 'if (!(navigator.userActivation ? navigator.userActivation.hasBeenActive : active)) return;', ''],
+    ['two videos with sound', 'if (video !== best) mute(video, true);', ';'],
+    ['a video muted by hand gets sound again', 'if (byHand.has(idOf(video))) continue;', ''],
     ['the volume goes past 100 %', 'Math.min(100, Math.max(0, now', 'Math.min(1000, Math.max(0, now'],
   ],
   filter: [

@@ -131,6 +131,7 @@ scroll over a video's volume button or slider.
 | setting | default | what it does |
 |---|---|---|
 | volume step per scroll | 5% | 1, 2, 3, 4, 5 or 10% per wheel notch |
+| sound while scrolling | off | plays the video on screen with sound, one at a time; starts after your first click or key on the page, a video you mute stays muted |
 
 ### filter
 
@@ -162,6 +163,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`. a line ending in *x may have changed its page* names the tweak that needs a fix: please open an issue with it.
 
 ## changelog
+
+### 0.6.0
+
+- volume: new setting *sound while scrolling*, off by default: the video on screen plays with sound as you scroll, one at a time. a video you mute stays muted. browsers allow sound only after your first click or key on the page.
 
 ### 0.5.4
 
