@@ -912,6 +912,7 @@ async def carousel(p):
     check('V14 carousel: dragging left goes to the next photo, viewer stays open', s7=='5 / 20' and await viewer_open(pg), s7)
     await pg.mouse.move(400,400); await pg.mouse.down()
     for x in range(400,460,10): await pg.mouse.move(x,400)
+    await pg.wait_for_timeout(150)  # rest before letting go: a fast machine would make it a flick, which moves on
     await pg.mouse.up(); await settle(); s8=await status(pg); x8=await ev(pg,shift)
     check('V15 carousel: a short drag snaps back', s8=='5 / 20' and x8==-4*1280 and await viewer_open(pg), (s8,x8))
     ends=[]
