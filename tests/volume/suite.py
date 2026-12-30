@@ -26,7 +26,7 @@ SHIMS = r"""(() => {
   window.unsafeWindow = window;
   window.GM_getValue = (k, d) => { const v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); };
   window.GM_setValue = (k, v) => localStorage.setItem('gm:' + k, JSON.stringify(v));
-  window.GM_registerMenuCommand = () => {};
+  window.GM_registerMenuCommand = (name, fn) => { window.__settings = fn; };
   window.GM_setClipboard = () => {};
   window.GM_addStyle = (css) => {
     const s = document.createElement('style');
@@ -251,6 +251,12 @@ async def sound(p):
                 await pg.evaluate("document.getElementById('b').muted = true")
                 await pg.wait_for_timeout(300)
                 check(f'A6 {tag}: muted by x itself it gets its sound back', await state() == ['muted', 'sound'], await state())
+                await pg.evaluate("document.getElementById('a').muted = false")
+                await pg.wait_for_timeout(300)
+                check(f'A8 {tag}: a second video that gets sound by itself is muted again', await state() == ['muted', 'sound'], await state())
+                await pg.evaluate("""() => { window.__settings(); document.querySelector('.xt-overlay [data-key="volume.sound"]').click(); }""")
+                await pg.wait_for_timeout(300)
+                check(f'A9 {tag}: switched off in the panel, the sound goes without a reload', await state() == ['muted', 'muted'], await state())
             check(f'A7 {tag}: no page errors', not errs, errs[:2])
             await b.close()
 
