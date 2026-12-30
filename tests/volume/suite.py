@@ -26,7 +26,7 @@ SHIMS = r"""(() => {
   window.unsafeWindow = window;
   window.GM_getValue = (k, d) => { const v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); };
   window.GM_setValue = (k, v) => localStorage.setItem('gm:' + k, JSON.stringify(v));
-  window.GM_registerMenuCommand = () => {};
+  window.GM_registerMenuCommand = (name, fn) => { window.__settings = fn; };
   window.GM_setClipboard = () => {};
   window.GM_addStyle = (css) => {
     const s = document.createElement('style');
@@ -186,6 +186,80 @@ async def live(p):
         check(f'L3 {layout}: step 1 % with the video 14 levels above the slider: one notch is 21 %', await pg.evaluate(VOL) == 21 and moved == 0, (await pg.evaluate(VOL), moved))
         await b.close()
 
+async def sound(p):
+    # sound while scrolling: two playing videos (a silent canvas stream), muted like x autoplays them
+    for layout in ('new', 'old'):
+        for on in (False, True):
+            b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--autoplay-policy=document-user-activation-required'])
+            ctx = await b.new_context(viewport={'width': 1000, 'height': 700})
+            errs = []
+            html = (BASE / 'fixture.html').read_text(encoding='utf-8')
+            async def x(r): await r.fulfill(body=html, content_type='text/html')
+            await ctx.route('https://x.com/**', x)
+            if on: await ctx.add_init_script("localStorage.setItem('gm:volume', JSON.stringify({step: '5', sound: true}))")
+            await ctx.add_init_script(SHIMS)
+            await ctx.add_init_script(path=SCRIPT)
+            pg = await ctx.new_page()
+            pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.goto(f'https://x.com/home?layout={layout}')
+            # playwright's evaluate counts as a user gesture, so the page starts its videos in a timer and the state is
+            # read from what the page itself noted before the first real click
+            await pg.add_script_tag(content="""
+              window.film = (v, poster) => {
+                const c = document.createElement('canvas'); c.width = c.height = 16;
+                const g = c.getContext('2d'); setInterval(() => g.fillRect(0, 0, 16, 16), 50);
+                v.muted = true; v.poster = 'data:,' + poster; v.srcObject = c.captureStream(20); v.play();
+                return v;
+              };
+              const a = film(document.querySelector('#player video'), 'a'); a.id = 'a';
+              const b = document.createElement('video'); b.id = 'b'; b.style.cssText = 'width:500px;height:280px;display:block';
+              document.getElementById('post').after(b); film(b, 'b');
+              document.getElementById('mute').onclick = () => { a.muted = !a.muted; };
+              window.state = () => ['a', 'b'].map((id) => { const v = document.getElementById(id); return v.paused ? 'paused' : v.muted ? 'muted' : 'sound'; });
+              window.gesture = false;
+              Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => ({ hasBeenActive: window.gesture }) });
+              addEventListener('pointerdown', () => { window.gesture = true; }, true);
+              document.getElementById('player').scrollIntoView({ block: 'center' });
+            """)
+            await pg.wait_for_timeout(500)
+            state = lambda: pg.evaluate('state()')
+            tag = f'{layout}, {"on" if on else "off"}'
+            check(f'A1 {tag}: before the first click both videos play muted', await state() == ['muted', 'muted'], await state())
+            await pg.mouse.click(900, 20)
+            await pg.wait_for_timeout(300)
+            check(f'A2 {tag}: after a click ' + ('only the video in the middle has sound' if on else 'nothing changes'), await state() == (['sound', 'muted'] if on else ['muted', 'muted']), await state())
+            if on:
+                to = lambda sel: pg.evaluate("(s) => document.querySelector(s).scrollIntoView({block: 'center'})", sel)
+                await to('#b')
+                await pg.wait_for_timeout(300)
+                check(f'A3 {tag}: scrolled to the next video, the sound moves there', await state() == ['muted', 'sound'], await state())
+                await to('#player')
+                await pg.wait_for_timeout(300)
+                await pg.click('#mute')
+                await pg.wait_for_timeout(300)
+                check(f'A4 {tag}: muted by hand it stays muted', (await state())[0] == 'muted', await state())
+                await to('#b')
+                await pg.wait_for_timeout(300)
+                await to('#player')
+                await pg.evaluate("""() => { const old = document.getElementById('a'), v = document.createElement('video');
+                  old.id = ''; old.replaceWith(v); v.id = 'a'; film(v, 'a'); }""")
+                await pg.wait_for_timeout(1300)
+                check(f'A5 {tag}: also when x builds it anew after scrolling away and back', (await state())[0] == 'muted', await state())
+                # x muting a video by itself is no choice of the user's
+                await to('#b')
+                await pg.wait_for_timeout(300)
+                await pg.evaluate("document.getElementById('b').muted = true")
+                await pg.wait_for_timeout(300)
+                check(f'A6 {tag}: muted by x itself it gets its sound back', await state() == ['muted', 'sound'], await state())
+                await pg.evaluate("document.getElementById('a').muted = false")
+                await pg.wait_for_timeout(300)
+                check(f'A8 {tag}: a second video that gets sound by itself is muted again', await state() == ['muted', 'sound'], await state())
+                await pg.evaluate("""() => { window.__settings(); document.querySelector('.xt-overlay [data-key="volume.sound"]').click(); }""")
+                await pg.wait_for_timeout(300)
+                check(f'A9 {tag}: switched off in the panel, the sound goes without a reload', await state() == ['muted', 'muted'], await state())
+            check(f'A7 {tag}: no page errors', not errs, errs[:2])
+            await b.close()
+
 async def main():
     async with async_playwright() as p:
         for layout in ('new', 'old'):
@@ -235,6 +309,7 @@ async def main():
 
         await steps(p)
         await live(p)
+        await sound(p)
 
     passed = sum(ok for _, ok in R)
     print(f'{passed}/{len(R)} passed')

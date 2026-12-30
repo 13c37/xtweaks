@@ -12,6 +12,8 @@
 // <input type=range> (checked live 2026-12-20); a [role=slider] there counts too. the seek bar is a [role=slider] too, told apart by its time
 // value ("00:21"). the page doesn't scroll while the pointer is over the volume control; anywhere else the wheel scrolls
 // as usual.
+// sound while scrolling (off by default): x autoplays timeline videos muted; the playing video closest to the middle of
+// the screen is unmuted, every other one muted. a video muted by hand stays muted, also when x builds it anew.
 defineModule((() => {
   const VOLUME = 'input[type="range"], [role="slider"]:not([aria-valuetext*=":"])';
   // a touchpad sends many small wheel events: one step per this many pixels, a mouse notch is one step
@@ -21,10 +23,13 @@ defineModule((() => {
     id: 'volume',
     name: 'wheel on volume',
     hint: 'scroll over a video\'s volume button or slider to change the volume, like on youtube',
-    defaults: { step: '5' },
+    defaults: { step: '5', sound: false },
     fields: [
       ['controls', [
         ['step', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['3', '3%'], ['4', '4%'], ['5', '5%'], ['10', '10%']]],
+      ]],
+      ['playback', [
+        ['sound', 'sound while scrolling', 'switch', 'plays the video on screen with sound, one at a time; starts after your first click or key on the page'],
       ]],
     ],
     start,
@@ -141,7 +146,103 @@ defineModule((() => {
         }
       })();
     }, { passive: false, capture: true });
+    const sound = soundWhileScrolling(settings);
     // the step is read on every wheel
-    return { refresh() {} };
+    return { refresh: sound };
+  }
+
+  // returns what applies a changed setting
+  function soundWhileScrolling(settings) {
+    // what the module last set `muted` to, to tell its own changes from x's and the user's
+    const set = new WeakMap();
+    // videos muted by hand: x builds a video anew when it scrolls back, its poster stays the same
+    const byHand = new Set();
+    const idOf = (video) => video.poster || video;
+    let current = null; // the video the module gave sound
+    let chosen = null; // the one the user unmuted by hand: it goes before the one in the middle
+    let pressed = null; // when and where the last click or key was: { t, x, y }
+    let active = false;
+    let timer = 0;
+
+    const mute = (video, muted) => {
+      set.set(video, muted);
+      if (video.muted !== muted) video.muted = muted;
+    };
+    // gifs are videos without sound
+    const plays = (video) => !video.paused && !video.ended && !/\/tweet_video\//.test(video.currentSrc);
+    const distance = (video) => {
+      const r = video.getBoundingClientRect();
+      if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return Infinity;
+      return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2);
+    };
+    const update = () => {
+      if (!settings.sound) {
+        if (current) mute(current, true);
+        current = chosen = null;
+        return;
+      }
+      // browsers pause a video that is unmuted before the first click or key on the page
+      if (!(navigator.userActivation ? navigator.userActivation.hasBeenActive : active)) return;
+      let best = null;
+      let least = Infinity;
+      const playing = [...document.querySelectorAll('video')].filter(plays);
+      for (const video of playing) {
+        if (byHand.has(idOf(video))) continue;
+        const d = distance(video);
+        if (d === Infinity) continue;
+        if (video === chosen) { best = video; break; }
+        if (d < least) { best = video; least = d; }
+      }
+      for (const video of playing) if (video !== best) mute(video, true);
+      if (current && current !== best) mute(current, true);
+      current = best;
+      if (!best) return;
+      mute(best, false);
+      if (best.paused) { // blocked after all: play on without sound
+        mute(best, true);
+        current = null;
+        best.play().catch(() => {});
+      }
+    };
+    const soon = () => { timer ||= setTimeout(() => { timer = 0; update(); }, 100); };
+
+    // was the last click or key on this video's player?
+    const pressedOn = (video) => {
+      if (!pressed || performance.now() - pressed.t > 1000) return false;
+      const r = video.getBoundingClientRect();
+      const { x, y } = pressed;
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+      document.addEventListener(type, (e) => {
+        active = true;
+        const el = e.composedPath?.()[0] || e.target;
+        if (type !== 'keydown') pressed = { t: performance.now(), x: e.clientX, y: e.clientY };
+        else if (el instanceof Element) {
+          // a key works on the focused control: its place stands for the pointer's
+          const r = el.getBoundingClientRect();
+          pressed = { t: performance.now(), x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        }
+        if (settings.sound) soon();
+      }, true);
+    }
+    document.addEventListener('volumechange', (e) => {
+      const video = e.target;
+      if (!settings.sound || !(video instanceof HTMLVideoElement) || set.get(video) === video.muted) return;
+      set.set(video, video.muted);
+      if (pressedOn(video)) {
+        if (video.muted) {
+          byHand.add(idOf(video));
+          if (chosen === video) chosen = null;
+        } else {
+          byHand.delete(idOf(video));
+          chosen = video;
+        }
+      }
+      soon();
+    }, true);
+    for (const type of ['playing', 'pause', 'ended']) document.addEventListener(type, () => { if (settings.sound) soon(); }, true);
+    addEventListener('scroll', () => { if (settings.sound) soon(); }, { passive: true, capture: true });
+    return update;
   }
 })());
