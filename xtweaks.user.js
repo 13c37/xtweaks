@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xtweaks
 // @namespace    https://github.com/13c37/xtweaks
-// @version      0.6.0
+// @version      0.7.0
 // @description  x (twitter) tweaks in one script · embeds, downloads, photo viewer, carousel drag, wheel volume, filter · old and new layout
 // @author       13c37
 // @license      MIT
@@ -7812,6 +7812,8 @@
   // as usual.
   // sound while scrolling (off by default): x autoplays timeline videos muted; the playing video closest to the middle of
   // the screen is unmuted, every other one muted. a video muted by hand stays muted, also when x builds it anew.
+  // even out loudness (off by default): a video with sound runs through a web audio compressor, so loud ones get quieter
+  // and quiet ones louder.
   defineModule((() => {
     const VOLUME = 'input[type="range"], [role="slider"]:not([aria-valuetext*=":"])';
     // a touchpad sends many small wheel events: one step per this many pixels, a mouse notch is one step
@@ -7821,13 +7823,14 @@
       id: 'volume',
       name: 'wheel on volume',
       hint: 'scroll over a video\'s volume button or slider to change the volume, like on youtube',
-      defaults: { step: '5', sound: false },
+      defaults: { step: '5', sound: false, even: false },
       fields: [
         ['controls', [
           ['step', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['3', '3%'], ['4', '4%'], ['5', '5%'], ['10', '10%']]],
         ]],
         ['playback', [
           ['sound', 'sound while scrolling', 'switch', 'plays the video on screen with sound, one at a time; starts after your first click or key on the page'],
+          ['even', 'even out loudness', 'switch', 'makes loud videos quieter and quiet ones louder; starts after your first click or key on the page'],
         ]],
       ],
       start,
@@ -7945,8 +7948,65 @@
         })();
       }, { passive: false, capture: true });
       const sound = soundWhileScrolling(settings);
+      const even = evenLoudness(settings);
       // the step is read on every wheel
-      return { refresh: sound };
+      return { refresh: () => { sound(); even(); } };
+    }
+
+    // returns what applies a changed setting
+    function evenLoudness(settings) {
+      // a video can be handed to web audio only once and never taken back: its nodes stay with it, switched off the sound
+      // goes straight through
+      const chains = new WeakMap();
+      const routed = new Set(); // weak refs, to rewire them when the setting changes
+      let ctx = null;
+
+      // the video's own volume comes before the compressor (checked live 2026-12-31): undone in front of it and put back
+      // behind it, so the volume doesn't change how much is evened out
+      const level = (video, chain) => {
+        const volume = Math.max(video.volume, 0.01);
+        chain.before.gain.value = 1 / volume;
+        chain.after.gain.value = volume;
+      };
+      const wire = (video, chain) => {
+        chain.source.disconnect();
+        level(video, chain);
+        chain.source.connect(settings.even ? chain.before : ctx.destination);
+      };
+      const route = (video) => {
+        // only x's blob: videos: one straight from another host has no sound in web audio
+        if (video.muted || video.paused || chains.has(video) || !video.currentSrc.startsWith('blob:')) return;
+        const chain = { source: ctx.createMediaElementSource(video), before: ctx.createGain(), after: ctx.createGain() };
+        // the browser's compressor also raises its output, which lifts quiet videos
+        const comp = new DynamicsCompressorNode(ctx, { threshold: -35, knee: 20, ratio: 8, attack: 0.005, release: 0.25 });
+        chain.before.connect(comp).connect(chain.after).connect(ctx.destination);
+        chains.set(video, chain);
+        routed.add(new WeakRef(video));
+        wire(video, chain);
+      };
+      const update = async () => {
+        if (!settings.even || !(navigator.userActivation?.hasBeenActive ?? true)) return;
+        ctx ||= new AudioContext();
+        // a video on a context that isn't running would be silent
+        if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+        if (ctx.state === 'running' && settings.even) document.querySelectorAll('video').forEach(route);
+      };
+      for (const type of ['playing', 'volumechange']) {
+        document.addEventListener(type, (e) => {
+          const chain = chains.get(e.target);
+          if (chain) level(e.target, chain);
+          else if (settings.even) update();
+        }, true);
+      }
+      for (const type of ['pointerup', 'keyup']) document.addEventListener(type, () => { if (settings.even && ctx?.state !== 'running') update(); }, true);
+      return () => {
+        for (const ref of routed) {
+          const video = ref.deref();
+          if (video) wire(video, chains.get(video));
+          else routed.delete(ref);
+        }
+        update();
+      };
     }
 
     // returns what applies a changed setting

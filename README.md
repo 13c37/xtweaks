@@ -132,6 +132,7 @@ scroll over a video's volume button or slider.
 |---|---|---|
 | volume step per scroll | 5% | 1, 2, 3, 4, 5 or 10% per wheel notch |
 | sound while scrolling | off | plays the video on screen with sound, one at a time; starts after your first click or key on the page, a video you mute stays muted |
+| even out loudness | off | makes loud videos quieter and quiet ones louder; starts after your first click or key on the page |
 
 ### filter
 
@@ -163,6 +164,10 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`. a line ending in *x may have changed its page* names the tweak that needs a fix: please open an issue with it.
 
 ## changelog
+
+### 0.7.0
+
+- volume: new setting *even out loudness*, off by default: loud videos get quieter and quiet ones louder. your volume still works as before.
 
 ### 0.6.0
 
