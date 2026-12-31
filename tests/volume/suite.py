@@ -260,6 +260,49 @@ async def sound(p):
             check(f'A7 {tag}: no page errors', not errs, errs[:2])
             await b.close()
 
+async def even(p):
+    # even out loudness: a loud and a quiet tone as blob: videos; the page's output is measured where it leaves web audio
+    for layout in ('new', 'old'):
+        b, pg, st = await step_setup(p, layout, '5')
+        await pg.evaluate("localStorage.setItem('gm:volume', JSON.stringify({step: '5', even: true}))")
+        await pg.reload()
+        await pg.add_script_tag(content="""
+          const plug = AudioNode.prototype.connect;
+          AudioNode.prototype.connect = function (to, ...rest) {
+            if (to instanceof AudioDestinationNode) { window.tap ||= this.context.createAnalyser(); tap.fftSize = 8192; plug.call(this, tap); }
+            return plug.call(this, to, ...rest);
+          };
+          window.tone = (loud) => {
+            const n = 44100 * 20, d = new DataView(new ArrayBuffer(44 + n * 2));
+            const str = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+            str(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+            d.setUint32(24, 44100, true); d.setUint32(28, 88200, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, 'data'); d.setUint32(40, n * 2, true);
+            for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.sin(i / 44100 * 440 * 6.2832) * loud * 32767, true);
+            return URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' }));
+          };
+          window.play = async (loud, volume) => {
+            document.querySelectorAll('video').forEach((v) => v.pause());
+            const v = document.createElement('video'); v.src = tone(loud); v.volume = volume; document.body.append(v); window.last = v;
+            await v.play();
+          };
+          window.peak = async () => {
+            await new Promise((r) => setTimeout(r, 1000));
+            if (!window.tap) return 0;
+            const d = new Float32Array(8192); tap.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs));
+          };""")
+        await pg.mouse.click(900, 20)
+        out = {}
+        for name, loud, volume in (('loud', 0.8, 1), ('quiet', 0.05, 1), ('low', 0.8, 0.2)):
+            await pg.evaluate('([l, v]) => play(l, v)', [loud, volume])
+            out[name] = round(await pg.evaluate('peak()'), 3)
+        check(f'E1 {layout}: a loud video 16 times the quiet one comes out less than 6 times as loud, both heard', out['quiet'] > 0.05 and out['loud'] / out['quiet'] < 6, out)
+        check(f'E2 {layout}: the volume still counts in full: 20 % is a fifth as loud', abs(out['low'] / out['loud'] - 0.2) < 0.03, out)
+        await pg.evaluate("""() => { window.__settings(); document.querySelector('.xt-overlay [data-key="volume.even"]').click(); }""")
+        got = await pg.evaluate('peak()')
+        check(f'E3 {layout}: switched off in the panel, the video sounds as x plays it', abs(got - 0.16) < 0.01, got)
+        check(f'E4 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
 async def main():
     async with async_playwright() as p:
         for layout in ('new', 'old'):
@@ -310,6 +353,7 @@ async def main():
         await steps(p)
         await live(p)
         await sound(p)
+        await even(p)
 
     passed = sum(ok for _, ok in R)
     print(f'{passed}/{len(R)} passed')
