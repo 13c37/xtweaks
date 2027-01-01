@@ -8,11 +8,12 @@ defineModule((() => {
   return {
     id: 'drag',
     name: 'drag photo carousels',
-    hint: 'drag a row of photos in a post with the mouse, like swiping on a phone; new x layout',
+    hint: 'swipe a row of photos with the mouse (new layout only)',
     defaults: {},
     fields: [],
     // until 0.4.7 this was a setting of the viewer: whoever had switched it off there stays without it
     startsOff: () => GM_getValue('viewer', {}).CAROUSEL_DRAG === false,
+    standalone: () => !!document.querySelector('#twOpenOriginalImage_touched:not([data-xtweaks])') && 'twOpenOriginalImage',
     start() {
       GM_addStyle('html.xt-drag-active, html.xt-drag-active * { cursor: grabbing !important; user-select: none !important; }');
       start_carousel_drag(window, document);

@@ -22,7 +22,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 - edit `src/`, never `xtweaks.user.js`: `node build.js` writes it by plain concatenation (header, then core, modules and start inside one function). no dependencies, no bundler.
 - commit the built `xtweaks.user.js` with its sources: userscript managers install and update from the raw github url.
-- which script gets which modules, and their order in the settings panel, is the `SCRIPTS` map in `build.js`.
+- which script gets which modules, and the order they start in, is the `SCRIPTS` map in `build.js`. their order in the settings panel is `PANEL_ORDER` in `src/core.js`.
 - the single scripts xsave and xembed are built from here too: `node build.js xsave ../xsave/xsave.user.js` writes core + one module into that repo's checkout, `--check` at the end only compares. their userscript headers, `@version` included, are `src/singles/<script>.js`.
 - `APP` (written by `build.js`) tells the core which script it runs in. a single script stores its settings under `settings`, has no module switch, and `build.js` renames `xt-` / `xt-<id>-` to the script's own prefix (`xsave-`, `xembed-`). never change that key or those names: users' settings and custom css depend on them.
 
@@ -31,7 +31,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - one tweak = one file `src/modules/<id>.js` that calls `defineModule({ id, name, hint, defaults, fields, load, clean, sync, helper, start })` (documented in `src/core.js`).
 - `id` is the storage key (`GM_getValue(id)`) and the css prefix (`xt-<id>-…`): never rename it, users' settings live under it. exception: the viewer keeps twOpenOriginalImage's own dom and css names (see [docs/decisions.md](docs/decisions.md)).
 - everything a module does happens inside `start(settings)`; nothing at load time. the core starts each module in its own `try`, so one broken module can't take the others down.
-- a module returns `{ refresh }` when saved settings should apply without a reload; without it, closing the panel after a change asks for a reload.
+- a module returns `{ refresh }` when saved settings should apply without a reload; without it, the panel offers a reload after a change.
 - a module also returns `spots` for what it must find on x's pages (`[message, place, found]`, see `watchSpots()` in `src/core.js`), so the console says when x changed it.
 - the settings panel follows [docs/settings-panel.md](docs/settings-panel.md), the shared layout and behaviour for all 13c37 script panels (xtweaks, xembed, xsave, twOpenOriginalImage); change it there first, then in every script.
 - how modules hook into x's pages (where buttons go, finding the post, feedback, defaults, selectors) follows [docs/x-ui-rules.md](docs/x-ui-rules.md), shared by all 13c37 x scripts; change it there first, then in every script.

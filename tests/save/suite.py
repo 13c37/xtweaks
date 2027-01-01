@@ -477,6 +477,10 @@ async def fallbacks(p):
     check('C2 fallback: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+# opens the panel and every tweak in it
+OPEN = """() => { window.__menu.find((m) => m.name === 'settings').fn();
+    document.querySelectorAll('.xt-open[aria-expanded=false]').forEach((b) => b.click()); }"""
+
 async def settings(p):
     b, pg, st = await setup(p, 'new')
     menu = await ev(pg, '() => window.__menu.map((m) => m.name)')
@@ -485,7 +489,7 @@ async def settings(p):
             " return { dark: o.querySelector('[data-key=save]').closest('.xt-panel').classList.contains('xt-dark'), scheme: getComputedStyle(q('gifFormat')).colorScheme, version: o.querySelector('.xt-version').textContent," \
             " filename: q('filename').value, quoted: q('quoted').checked, gifFormat: q('gifFormat').value, gifFps: q('gifFps').value }; }"
     async def open_panel():
-        await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()"); await pg.wait_for_timeout(100)
+        await ev(pg, OPEN); await pg.wait_for_timeout(100)
         return await ev(pg, panel)
     got = await open_panel()
     defaults = {'dark': True, 'scheme': 'dark', 'version': 'vTEST', 'filename': '{user}-{id}-{n}', 'quoted': True, 'gifFormat': 'gif', 'gifFps': 'auto'}
@@ -553,8 +557,8 @@ async def settings(p):
     await b.close()
 
     b, pg, st = await setup(p, 'old')
-    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()"); await pg.wait_for_timeout(100)
-    example = lambda: ev(pg, "() => document.querySelector('.xt-example').textContent")
+    await ev(pg, OPEN); await pg.wait_for_timeout(100)
+    example = lambda: ev(pg, "() => document.querySelector('.xt-help .xt-example').textContent")
     field = '[data-key="save.filename"]'
     got = await example()
     check('S17 file name helper: example of the default name', got == '→ nasa-1866169380556706099-1.jpg', got)
@@ -578,23 +582,25 @@ async def settings(p):
     check('S22 file name helper: greyed out with the module switched off', got == 'none', got)
     got = await ev(pg, "() => { const o = document.querySelector('.xt-overlay'), p = o.querySelector('.xt-panel'), hd = o.querySelector('header'), ft = o.querySelector('footer'), r = o.querySelector('.xt-reset');"
                        " return { header: [...hd.children].map((e) => e.className || e.tagName), name: hd.querySelector('h2 a').href, version: hd.querySelector('.xt-version').textContent,"
-                       "  footer: [...ft.children].map((e) => e.className), by: ft.querySelector('.xt-by').textContent, me: ft.querySelector('.xt-by a').href, red: getComputedStyle(r).color,"
+                       "  footer: [...ft.children].map((e) => e.className), by: ft.querySelector('.xt-by').textContent, me: ft.querySelector('.xt-by a').href, "
                        "  lines: [getComputedStyle(hd).borderBottomWidth, getComputedStyle(ft).borderTopWidth], solid: getComputedStyle(hd).backdropFilter, height: Math.round(hd.getBoundingClientRect().height),"
                        "  width: Math.round(p.getBoundingClientRect().width), labelled: document.getElementById(p.getAttribute('aria-labelledby')).tagName, modal: p.ariaModal,"
                        "  rows: Math.min(...[...o.querySelectorAll('.xt-row')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().height)), save: [...o.querySelectorAll('button')].some((b) => b.textContent === 'save') }; }")
-    check('S23 settings: name (repo link) and version left, close right; reset left, maintained by 13c37 right; solid bars, 600 wide, 44px rows, no save button',
-          got == {'header': ['H2', 'xt-x'], 'name': 'https://github.com/13c37/xtweaks', 'version': 'vTEST', 'footer': ['xt-link xt-reset', 'xt-by'], 'by': 'maintained by 13c37',
-                  'me': 'https://github.com/13c37', 'red': 'rgb(244, 33, 46)', 'lines': ['1px', '1px'], 'solid': 'none', 'height': 53, 'width': 600, 'labelled': 'H2', 'modal': 'true',
+    check('S23 settings: name (repo link) and version left, close right; reset left, maintained by 13c37 right; solid bars, 560 wide, 44px rows, no save button',
+          got == {'header': ['H2', 'xt-search', 'xt-x'], 'name': 'https://github.com/13c37/xtweaks', 'version': 'vTEST', 'footer': ['xt-link xt-reset', 'xt-by', 'xt-reload'], 'by': 'maintained by 13c37',
+                  'me': 'https://github.com/13c37', 'lines': ['1px', '1px'], 'solid': 'none', 'height': 56, 'width': 560, 'labelled': 'H2', 'modal': 'true',
                   'rows': got.get('rows') if got.get('rows', 0) >= 44 else 'too small', 'save': False}, got)
     await ev(pg, "() => document.querySelector('.xt-panel').focus()")
     focus = []
     for keys in ('Shift+Tab', 'Tab'):
         await pg.keyboard.press(keys); focus.append(await ev(pg, "() => document.activeElement.textContent"))
-    check('S25 settings: tab stays inside the dialog (shift+tab wraps to the last link, tab back to the first)', focus == ['13c37', 'xtweaks'], focus)
+    check('S25 settings: tab stays inside the dialog (shift+tab wraps to the last button, tab back to the first link)', focus == ['reload x to apply', 'xtweaks'], focus)
     await ev(pg, "() => { window.__leaked = []; document.addEventListener('keydown', (e) => window.__leaked.push(e.key)); }")
     await pg.keyboard.press('?'); await pg.keyboard.press('j')
     got = await ev(pg, '() => window.__leaked')
     check('S25b settings: keys pressed in the panel do not reach x\'s shortcuts', got == [], got)
+    await pg.keyboard.press('Escape')  # the j went to the search, clearing it closes the tweaks
+    await pg.click('.xt-open:has-text("download button")')
     await pg.set_viewport_size({'width': 400, 'height': 700}); await pg.wait_for_timeout(100)
     got = await ev(pg, "() => { const p = document.querySelector('.xt-panel').getBoundingClientRect(), f = document.querySelector('[data-key=\"save.filename\"]').getBoundingClientRect(), row = document.querySelector('[data-key=\"save.filename\"]').closest('.xt-row');"
                        " return { full: [Math.round(p.left), Math.round(p.top), Math.round(p.width), Math.round(p.height)], stacked: getComputedStyle(row).flexDirection, field: Math.round(f.width) > 300 }; }")
@@ -604,7 +610,7 @@ async def settings(p):
 
     # a file name of digits only is a name, not a number
     b, pg, st = await setup(p, 'old')
-    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()"); await pg.wait_for_timeout(100)
+    await ev(pg, OPEN); await pg.wait_for_timeout(100)
     await pg.fill('[data-key="save.filename"]', '2026'); await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:save'))")
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(100)

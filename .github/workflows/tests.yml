@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [embed, save, volume, filter, nav, spots]
+        module: [embed, save, volume, filter, nav, spots, panel]
         include:
           - { module: viewer, part: 1/4 }
           - { module: viewer, part: 2/4 }
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [embed, drag, volume, filter, spots]
+        module: [embed, drag, volume, filter, spots, panel]
         include:
           - { module: save, part: 1/2 }
           - { module: save, part: 2/2 }

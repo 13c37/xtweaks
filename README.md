@@ -60,11 +60,11 @@ violentmonkey's dashboard → **settings**, then reload the page:
 
 </details>
 
-updates arrive automatically through your userscript manager. if you use a single script (xembed, xsave, twOpenOriginalImage) too, xtweaks leaves that tweak to it, so nothing runs twice; remove the single script to manage everything here.
+updates arrive automatically through your userscript manager. if you use a single script (xembed, xsave, twOpenOriginalImage) too, only one of the two does the work, so nothing runs twice. if it is the single script, the settings panel says so; remove the single script to manage everything here.
 
 ## usage
 
-settings: **scripts** in x's more menu, right above settings and privacy (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading x. the panel follows x's light / dark theme, and opening it closes the settings panels of the single scripts (and vice versa). changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it.
+settings: **scripts** in x's more menu, right above settings and privacy (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. it opens with the six tweaks, each with its switch; a click on a tweak's name opens its settings. type to **search** all of them at once (`gif`, `retweets`, `ctrl`). a change that needs a reload brings up a **reload x to apply** button. the panel follows x's light / dark theme, and opening it closes the settings panels of the single scripts (and vice versa). changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` clears the search, then closes the panel.
 
 ### embed links
 
@@ -94,7 +94,7 @@ click the download button next to share: in the action bar of a post, when a vid
 
 ### photo viewer
 
-click any photo in a post (or turn on *show a button on posts*):
+click any photo in a post (or turn on *button that opens the viewer*):
 
 | action | default |
 |---|---|
@@ -104,27 +104,27 @@ click any photo in a post (or turn on *show a button on posts*):
 
 in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close. <kbd>v</kbd> opens the viewer for the post in view.
 
-under *where* you choose where a photo click opens the viewer: timeline, post pages, media tab and photo grids, direct messages. changed viewer settings apply after reloading x.
+under *where clicks open it* you choose where a photo click opens the viewer: timeline, post pages, media tab and photo grids, direct messages. changed viewer settings apply after reloading x.
 
 | setting | default | what it does |
 |---|---|---|
-| clicking a photo opens the original | on | off: x's own photo view; the post button and <kbd>v</kbd> still open the viewer |
+| open photos with a click | on | off: x's own photo view; the post button and <kbd>v</kbd> still open the viewer |
 | click / alt + click / shift + click | all on one page / one per page / download selected | what each click does: all images on one page, one image per page, download selected image, download all images, download as zip, do nothing (not for a plain click) |
-| open in overlay (same tab) | on | off: opens a new tab |
-| load timeline photos in original size | off | sharper timeline photos, more data |
-| one photo at a time, slide sideways (carousel) | off | the viewer slides between photos instead of scrolling a long page |
-| show a button on posts | off | an icon button in the action bar of posts with photos |
-| label | empty | text on that button; empty = icon only |
-| download button on image pages | on | a download button on `pbs.twimg.com/media/…` pages |
-| auto-hide the download button in the overlay | on | the download bar over each photo fades out until the mouse is over it |
-| single downloads use zip file names | on | `user-id-img1.jpg` like inside the zip |
+| open in the same tab | on | off: opens a new tab |
+| timeline photos in original size | off | sharper timeline photos, more data |
+| one photo at a time | off | the viewer slides between photos instead of scrolling a long page |
+| button that opens the viewer | off | an icon button in the action bar of posts with photos |
+| button label | empty | text on that button; empty = icon only |
+| download buttons | on | in the viewer and on `pbs.twimg.com/media/…` pages |
+| only show them under the mouse | on | the download bar over each photo fades out until the mouse is over it |
+| name single photos like those in a zip | on | `user-id-img1.jpg` like inside the zip |
 | drop “-orig” from file names | off | |
 
 ### drag photo carousels
 
 drag a row of photos in a post with the mouse: it follows the mouse, glides on after a flick and rests on a photo. a plain click still opens the photo, in the photo viewer or, with that switched off, in x's own view. new layout only. it has no settings beyond its switch.
 
-### wheel on volume
+### video sound
 
 scroll over a video's volume button or slider.
 
@@ -134,7 +134,7 @@ scroll over a video's volume button or slider.
 | sound while scrolling | off | plays the video on screen with sound, one at a time; starts after your first click or key on the page, a video you mute stays muted |
 | even out loudness | off | makes loud videos quieter and quiet ones louder; starts after your first click or key on the page |
 
-### filter
+### hide posts
 
 hides posts on your screen only: no requests, no blocking or muting, nothing changes on your account. all filters are off by default and work at once when switched on.
 
@@ -149,7 +149,7 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 
 - **never hidden**: the opened post, the posts it replies to, your own posts, and everything in notifications, messages, bookmarks, history and likes. when x's data for a post is missing, the post stays.
 - **words**: separated by commas. a plain word matches whole words in any case (`cat` doesn't match `category`), `@name` matches a handle. `/regex/` works too and ignores case unless you add flags (`/Foo/u`). an invalid regex is ignored and named in the settings.
-- **show hidden posts as**: nothing, or one line with the reason and a **show** button. after 20 hidden posts in a row the next ones always take up a line, so x doesn't load more without end.
+- **in place of a hidden post**: nothing, or one line with the reason and a **show** button. after 20 hidden posts in a row the next ones always take up a line, so x doesn't load more without end.
 - **old layout**: posts that were loaded before you switched on the first filter need a reload. suggestions and labels are left out there because they couldn't be checked.
 
 ## troubleshooting
@@ -164,6 +164,13 @@ hides posts on your screen only: no requests, no blocking or muting, nothing cha
 - **debug**: open devtools (`f12`) → console and filter for `[xtweaks]`. a line ending in *x may have changed its page* names the tweak that needs a fix: please open an issue with it.
 
 ## changelog
+
+### 0.8.0
+
+- settings panel, new: all six tweaks on one screen, each opens its own settings. a search finds any setting as you type, by x's old words too
+- settings panel: settings that do nothing with the one above them are out of the way, and a button reloads x when a change needs it
+- settings panel: with xsave, xembed or twOpenOriginalImage installed too, it says which script does the work instead of showing switches without effect
+- new names, same settings: *filter* is now **hide posts**, *wheel on volume* is **video sound**, and several viewer settings say more clearly what they do. everything you have set stays as it is
 
 ### 0.7.0
 

@@ -23,12 +23,12 @@ defineModule((() => {
 
   return {
     id: 'volume',
-    name: 'wheel on volume',
-    hint: 'scroll over a video\'s volume button or slider to change the volume, like on youtube',
+    name: 'video sound',
+    hint: 'volume by mouse wheel, sound while scrolling, even loudness',
     defaults: { step: '5', sound: false, even: false },
     fields: [
-      ['controls', [
-        ['step', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['3', '3%'], ['4', '4%'], ['5', '5%'], ['10', '10%']]],
+      ['mouse wheel', [
+        ['step', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['3', '3%'], ['4', '4%'], ['5', '5%'], ['10', '10%']], 'over a video\'s volume button or slider'],
       ]],
       ['playback', [
         ['sound', 'sound while scrolling', 'switch', 'plays the video on screen with sound, one at a time; starts after your first click or key on the page'],

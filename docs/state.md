@@ -2,7 +2,7 @@
 
 ## now
 
-- core: module registry, per-module storage, one settings panel with a switch per module (autosave, per `docs/settings-panel.md`), theme, toast, `13c37:settings-open`, second-copy guard.
+- core: module registry, per-module storage, one settings panel (overview, search, autosave, per `docs/settings-panel.md`), theme, toast, `13c37:settings-open`, second-copy guard.
 - self-check: one console line when a module's spot is missing on x's page, for the filter on the new layout also when x's post data is (`watchSpots()`, see [decisions.md](decisions.md)), checks in `tests/spots/`.
 - modules: **embed** (also built as xembed), **save** (also built as xsave) and **viewer** (port of twOpenOriginalImage 0.1.70, settings in the shared panel), each with its checks in `tests/<module>/`; **drag** (dragging photo carousels, also from twOpenOriginalImage, on its own since 0.5.0); **volume** (native, no single script: the mouse wheel over a video's volume control steps x's slider); **filter** (native: hides ads, suggestions, reposts, verified replies, labelled posts and words).
 - ci: build check, `node --check`, one playwright suite per module (in parallel), planted bugs for every tweak and the self-check (`tests/faults.js`), actionlint. `canary.yml` checks the real x.com weekly. `release.yml` releases every new `@version` (0.1.0 first).
@@ -14,10 +14,12 @@
 - the two viewer fixes of 0.5.4 (twOpenOriginalImage 0.1.70) were run in violentmonkey on helium on the real x (new layout, 2026-12-29), in both scripts: `v` after scrolling opens the post on screen, alt + click shows the image page with its bar, `d` saves and `c` copies. not checked: the old layout.
 - sound while scrolling (0.6.0): its code was run inside the real page (new layout, 2026-12-30, search results): muted until the first click, then sound on one video at a time while scrolling, x's button follows, a video muted by hand stays muted after scrolling away and back. not checked: the installed build with its switch in the panel, and the old layout.
 - the single scripts built from here (xsave 1.8.12, xembed 1.0.18) were checked the same way (2026-12-29): updated over the released versions with changed settings kept, panels through **scripts**, a photo, a video and a gif saved, the embed link by button and ctrl + c.
+- the settings panel of 0.8.0 was run in violentmonkey on helium on the real x (new layout, dark, 2027-01-01): opened through **scripts**, search, esc, switching a tweak there and back with the reload button, a long tweak scrolled. with xsave, xembed and twOpenOriginalImage switched on beside it, every button was there once and the panel named xsave and xembed; their own windows were opened too. not checked live: the old layout, light, a phone.
 - drag: the 0.5.0 build was run in violentmonkey on helium on the real home feed (new layout, 2026-12-28): viewer off with dragging on (a click opens x's own photo view), dragging off, both on.
 - filter: checked live on the new layout (2026-12-22): reposts, words, ai labels, verified replies, the who-to-follow row. not seen live, only covered by fixtures: ads, discover more, premium offers, the side column cards, hiding a paid partnership post, and the whole old layout.
 
 ## next
 
-1. optional: build twOpenOriginalImage from core + viewer + drag too, once xsave and xembed have run that way for a while.
-2. ideas, not decided: keep the following tab on recent, copy a clean link or the post text, a default video quality, hide view counts.
+1. merge the 0.8.0 panel for the other three (xsave 1.8.14, xembed 1.0.20, twOpenOriginalImage 0.1.71) right after this one.
+2. optional: build twOpenOriginalImage from core + viewer + drag too, once xsave and xembed have run that way for a while.
+3. ideas, not decided: keep the following tab on recent, copy a clean link or the post text, a default video quality, hide view counts.
