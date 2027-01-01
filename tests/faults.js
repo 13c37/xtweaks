@@ -129,7 +129,7 @@ const FAULTS = {
     ['glides although the system asks for less motion', "if ( velocity && ( ! w.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) ) {", 'if ( velocity ) {', 'new_carousel_input'],
     ['eases although the system asks for less motion', "( Math.abs( distance ) < 0.5 ) || w.matchMedia( '(prefers-reduced-motion: reduce)' ).matches )", '( Math.abs( distance ) < 0.5 ) )', 'new_carousel_input'],
     ['drags twice next to the single script', "querySelector( '#twOpenOriginalImage_touched:not([data-xtweaks])' )", "querySelector( '#none' )", 'drag_standalone'],
-    ['stays off next to the viewer of xtweaks', '#twOpenOriginalImage_touched:not([data-xtweaks])', '#twOpenOriginalImage_touched', 'drag_switches,new_carousel_drag'],
+    ['stays off next to the viewer of xtweaks', "return !! document.querySelector( '#twOpenOriginalImage_touched:not([data-xtweaks])' )", "return !! document.querySelector( '#twOpenOriginalImage_touched' )", 'drag_switches,new_carousel_drag'],
     ['switched off in an older version, on after the update', "startsOff: () => GM_getValue('viewer', {}).CAROUSEL_DRAG === false,", '', 'drag_migration'],
   ],
   panel: [
