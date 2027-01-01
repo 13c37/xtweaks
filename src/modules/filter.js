@@ -15,11 +15,17 @@ defineModule((() => {
 
   return {
     id: 'filter',
-    name: 'filter',
-    hint: 'hides posts you don\'t want to see, only on your screen. never the opened post, what it replies to, or your own',
+    name: 'hide posts',
+    hint: 'ads, suggestions, reposts, blue-check replies, words',
+    // it starts with every filter off: on, but hiding nothing, is worth saying
+    summary(settings) {
+      const on = { ads: 'ads', suggested: 'suggestions', reposts: 'reposts', verified: 'blue-check replies', labels: 'ai and paid posts', words: 'words' };
+      const hides = FILTERS.filter((key) => settings[key] && (key !== 'words' || settings.list.trim())).map((key) => on[key]);
+      return hides.length ? `hides ${hides.join(', ')}` : 'hides nothing yet, open to choose';
+    },
     defaults: DEFAULTS,
     fields: [
-      ['hide', [
+      ['what to hide', [
         ['ads', 'ads', 'switch'],
         ['suggested', 'suggestions', 'switch', 'who to follow, discover more, premium offers (new layout only)'],
         ['reposts', 'reposts', 'switch'],
@@ -29,7 +35,7 @@ defineModule((() => {
         ['list', 'words', 'text:spoiler, @handle, /regex/', 'separated by commas'],
       ]],
       ['hidden posts', [
-        ['look', 'show hidden posts as', [['gone', 'nothing'], ['line', 'one line with the reason']]],
+        ['look', 'in place of a hidden post', [['gone', 'nothing'], ['line', 'one line with the reason']], 'only on your screen; never the opened post, what it replies to, or your own'],
       ]],
     ],
     sync: (inputs) => { inputs.list.disabled = !inputs.words.checked; },

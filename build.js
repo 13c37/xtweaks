@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = path.join(__dirname, 'src');
-// modules: order of the settings panel. icon: the script's row in x's "Scripts" menu
+// modules: order they start in (the panel has its own, PANEL_ORDER in core.js). icon: the script's row in x's "Scripts" menu
 const SCRIPTS = {
   xtweaks: {
     header: 'header.js',

@@ -13,6 +13,7 @@ python tests/volume/suite.py
 python tests/filter/suite.py
 python tests/nav/suite.py
 python tests/spots/suite.py
+python tests/panel/suite.py
 ```
 
 `python tests/<module>/suite.py path/to/other.user.js` runs the checks against another copy of the script, e.g. the one on `main`, to see whether a check catches a bug.
@@ -26,7 +27,7 @@ node build.js
 node tests/faults.js          # or one module: node tests/faults.js volume, or half of one: node tests/faults.js viewer 1/2
 ```
 
-plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. there are bugs for every tweak and the self-check (`spots`); the ones for **drag** run on the viewer suite. it fails when
+plants one known bug at a time in a copy of the built script and runs that module's suite on it, to see whether the checks notice. there are bugs for every tweak, the self-check (`spots`) and the settings panel (`panel`); the ones for **drag** run on the viewer suite. it fails when
 
 - a bug gets through: add a check that catches it, never drop the bug to get green.
 - a bug's code is no longer in the script exactly once: the module changed, so update the entry in `FAULTS`.
@@ -44,6 +45,7 @@ covers:
 - **viewer** (`tests/viewer`, ported from twOpenOriginalImage; 20 canvas-drawn photos in `tests/viewer/.cache`, served with a delay, one only as png): the viewer on both layouts (all photos in order, jump to the clicked photo, j / k, esc, scrolling, size and background), alt / shift / ctrl + click, downloads and zip names, the png fallback, new-tab mode, the japanese ui, the post button and its colours, carousels, dragging and easing to a photo (also with reduced motion), quote posts, the fallback for an unknown layout, key c copying a photo, key v opening the post on screen, the bar on a photo's own page, x's theme and accent colour; its settings in the shared panel (17 fields, lowercase, the label following the button switch, saved under the single script's keys, applied after a reload); the viewer switched off and the standalone twOpenOriginalImage running too.
 - **drag** (in `tests/viewer`, as it shares the viewer's carousels): every combination of the viewer's and the drag switch, with the click after a drag going to the viewer or to x; the cursor; the standalone twOpenOriginalImage running too; the update from 0.4.7, where dragging was a viewer setting.
 - **filter** (`tests/filter`; x-web modelled on x.com in dec 2026: relay store, react fibers, `li[data-index]` rows, `j` / `k` stops; the old layout on public source code), both on one virtualised list (`list.js`) that measures its rows and loads more near its end: every filter on its own, what is never hidden (opened post, ancestors, own posts, unknown accounts, posts without data, bookmarks), whole words, japanese, regex and broken regex, short links; no gaps while scrolling, an end to loading when everything is hidden, one line with the reason, show; on x-web `j` / `k`, server-drawn posts, only the changed row looked at, a broken data source; its settings.
+- **panel** (`tests/panel`, on the embed fixture): the overview and opening a tweak, the line that says what the filter hides, the search (words in any order, from their start, x's old words, nothing found, esc, the keyboard), settings that depend on others, the offer to reload. each module's own settings stay in its suite.
 - **nav** (`tests/nav`, x's left nav and more menu; x-web as on x.com in dec 2026, the old layout's menu from control panel for twitter's selectors): the **scripts** entry right above settings and privacy, a copy of that row with its own icon and no link, ids or nav entry; one script: x's menu closes, its panel opens at once and holds the focus; x re-rendering its rows; two scripts: the list where x's menu was, sorted rows, each opening its own panel; arrow keys in x's menu and the list; esc and a click elsewhere closing it; an older script's nav entry staying hidden.
 - **self-check** (`tests/spots`, on playwright's clock), both layouts: no line on a page the script knows; one line for the right module when its spot is renamed; on x-web one line when the data behind the posts is (fibers, store, list entry, author, account, text, blue checks and follows), none when only some posts lack it, when logged out, or when no filter needs it; none while posts load, with too few posts, on other pages, in a hidden tab, for modules that are off or whose single script runs; no request and nothing about the posts in the line. it also builds xsave and xembed and checks what the core does differently there: settings read and saved under `settings` only, their own class names, no module switch, the self-check's line under their own name.
 - **settings panel** (all suites): defaults, theme (also when x switches it while the panel is open), save, reset, esc, the shared `13c37:settings-open` event.

@@ -64,6 +64,10 @@ async def setup(p, layout='old', path='/home', query='', copies=1):
     await goto(pg, 'https://x.com' + path + query)
     return b, pg, st
 
+# opens the panel and every tweak in it
+OPEN = """() => { window.__menu.find((m) => m.name === 'settings').fn();
+    document.querySelectorAll('.xt-open[aria-expanded=false]').forEach((b) => b.click()); }"""
+
 async def goto(pg, url):
     await pg.goto(url)
     await pg.wait_for_function('window.__ready === true')
@@ -349,7 +353,7 @@ async def settings(p):
         return { ...v, dark: o.firstElementChild.classList.contains('xt-dark'), version: o.querySelector('.xt-version').textContent,
                  scheme: getComputedStyle(o.firstElementChild).colorScheme }; }"""
     async def open_panel():
-        await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+        await ev(pg, OPEN)
         return await ev(pg, panel)
     names = await ev(pg, '() => window.__menu.map((m) => m.name)')
     check('S1 settings: one menu command, "settings"', names == ['settings'], names)
@@ -358,9 +362,9 @@ async def settings(p):
     check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
     check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xt-panel').getBoundingClientRect(), h = document.querySelector('.xt-panel header').getBoundingClientRect();
-        return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2,
-                 header: h.height > 30 && h.top >= r.top, custom: document.querySelector('.xt-overlay input[type=text]').disabled }; }""")
-    check("S14 settings: centred with its header, page styles for [role=dialog] don't leak in; custom domain off until picked", got == {'centred': True, 'header': True, 'custom': True}, got)
+        return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top - innerHeight / 10) < 2,
+                 header: h.height > 30 && h.top >= r.top, custom: document.querySelector('[data-key$=custom]').disabled }; }""")
+    check("S14 settings: centred, a tenth from the top, with its header, page styles for [role=dialog] don't leak in; custom domain off until picked", got == {'centred': True, 'header': True, 'custom': True}, got)
     check('S4 settings: announces itself on the shared 13c37:settings-open event', await ev(pg, 'window.__opened') == 1)
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(50)
     check('S5 settings: esc closes', await ev(pg, panel) is None)
@@ -368,9 +372,9 @@ async def settings(p):
     await ev(pg, "() => document.dispatchEvent(new CustomEvent('13c37:settings-open'))")
     check("S6 settings: another script's panel closes this one", await ev(pg, panel) is None)
     await open_panel()
-    await pg.select_option('.xt-overlay select', 'custom')
-    check('S15 settings: picking custom enables the custom domain', await ev(pg, "() => !document.querySelector('.xt-overlay input[type=text]').disabled"))
-    await pg.fill('.xt-overlay input[type=text]', ' https://D.FixupX.com/foo ')
+    await pg.select_option('[data-key="embed.domain"]', 'custom')
+    check('S15 settings: picking custom enables the custom domain', await ev(pg, "() => !document.querySelector('[data-key$=custom]').disabled"))
+    await pg.fill('[data-key="embed.custom"]', ' https://D.FixupX.com/foo ')
     await pg.click('.xt-overlay .xt-row:has-text("copy button") input')
     await pg.wait_for_timeout(100)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:embed'))")
@@ -416,9 +420,9 @@ async def second_copy(p):
 # ── modules ──────────────────────────────────────────────────────────────────
 async def modules(p):
     b, pg, st = await setup(p, 'new')
-    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+    await ev(pg, OPEN)
     got = await ev(pg, "() => [...document.querySelectorAll('.xt-head [data-key]')].map((i) => [i.dataset.key, i.checked])")
-    check('M1 settings: one switch per tweak, on by default', got == [['embed', True], ['save', True], ['viewer', True], ['drag', True], ['volume', True], ['filter', True]], got)
+    check('M1 settings: one switch per tweak, on by default', got == [['filter', True], ['viewer', True], ['drag', True], ['volume', True], ['save', True], ['embed', True]], got)
     await pg.click('.xt-head:has-text("embed links") input')
     got = await ev(pg, "() => [...document.querySelectorAll('[data-key^=\"embed.\"]')].every((i) => i.disabled)")
     check("M2 settings: a tweak switched off greys out its settings", got)
@@ -440,7 +444,7 @@ async def modules(p):
     found = await item_text(pg)
     await pg.click('#copy'); await pg.wait_for_timeout(150)
     got = await clip(pg)
-    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+    await ev(pg, OPEN)
     panel = await ev(pg, "() => !!document.querySelector('.xt-overlay')")
     check('M6 the standalone xembed running too: embed links stay off here, so nothing is copied twice',
           found is None and got == [['x', 'https://x.com/nasa/status/1001?s=46&t=abc']] and panel, (found, got, panel))
@@ -452,7 +456,7 @@ async def modules(p):
     await ev(pg, """() => {
         localStorage.setItem('gm:embed', JSON.stringify({ domain: 'fixupx.com', photo: false }));
         localStorage.setItem('gm:modules', JSON.stringify({ volume: false })); }""")
-    await ev(pg, "() => window.__menu.find((m) => m.name === 'settings').fn()")
+    await ev(pg, OPEN)
     got = await ev(pg, "() => ['embed.domain', 'embed.photo', 'volume'].map((k) => { const i = document.querySelector(`[data-key='${k}']`); return i.type === 'checkbox' ? i.checked : i.value; })")
     check('M8 saved in another tab: the panel opens with those values', got == ['fixupx.com', False, False], got)
     await pg.click('[data-key="embed.ctrlC"]'); await pg.wait_for_timeout(100)

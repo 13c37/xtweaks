@@ -4,7 +4,7 @@
 // viewer() below is that script's code, unchanged except for its guard message and without start_carousel_drag(),
 // which is a tweak of its own here (drag.js). the settings differ too: they live in the shared panel instead of
 // gm_config, and a change applies after reloading x.
-// in sync with twOpenOriginalImage 0.1.70
+// in sync with twOpenOriginalImage 0.1.71
 //
 // The MIT License (MIT)
 // 
@@ -45,35 +45,35 @@ defineModule((() => {
   return {
     id: 'viewer',
     name: 'photo viewer',
-    hint: 'click a photo to see all photos of the post in original size; j / k, download, zip, copy',
+    hint: 'click a photo to see the post\'s photos in original size',
     imagePages: true,
     defaults: DEFAULTS,
     fields: [
       ['click actions', [
-        ['OVERRIDE_CLICK_EVENT', 'clicking a photo opens the original', 'switch'],
+        ['OVERRIDE_CLICK_EVENT', 'open photos with a click', 'switch', 'off: a click goes to x'],
         ['DEFAULT_ACTION_ON_CLICK_EVENT', 'click', ACTIONS],
         ['DEFAULT_ACTION_ON_ALT_CLICK_EVENT', 'alt + click', ACTIONS_OR_NOTHING],
         ['DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT', 'shift + click', ACTIONS_OR_NOTHING],
       ]],
-      ['where', [
+      ['where clicks open it', [
         ['PLACE_TIMELINE', 'timeline (home, lists, search, profiles)', 'switch'],
         ['PLACE_POST', 'post pages', 'switch'],
         ['PLACE_MEDIA', 'media tab and photo grids', 'switch'],
         ['PLACE_DM', 'direct messages', 'switch', 'a place you switch off is left to x'],
       ]],
       ['viewer', [
-        ['DISPLAY_OVERLAY', 'open in overlay (same tab)', 'switch', 'off: a new tab'],
-        ['SWAP_IMAGE_URL', 'load timeline photos in original size', 'switch', 'more data'],
-        ['VIEWER_CAROUSEL', 'one photo at a time, slide sideways (carousel)', 'switch'],
+        ['DISPLAY_OVERLAY', 'open in the same tab', 'switch', 'off: a new tab'],
+        ['VIEWER_CAROUSEL', 'one photo at a time', 'switch', 'slide sideways instead of scrolling (carousel)'],
       ]],
-      ['post button', [
-        ['DISPLAY_ORIGINAL_BUTTONS', 'show a button on posts', 'switch'],
-        ['BUTTON_TEXT', 'label', 'text:e.g. original', 'empty = icon only'],
+      ['on posts', [
+        ['DISPLAY_ORIGINAL_BUTTONS', 'button that opens the viewer', 'switch'],
+        ['BUTTON_TEXT', 'button label', 'text:e.g. original', 'empty: icon only'],
+        ['SWAP_IMAGE_URL', 'timeline photos in original size', 'switch', 'uses more data'],
       ]],
       ['downloads', [
-        ['DOWNLOAD_HELPER_SCRIPT_IS_VALID', 'download button on image pages', 'switch'],
-        ['HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY', 'auto-hide the download button in the overlay', 'switch'],
-        ['SAME_FILENAME_AS_IN_ZIP', 'single downloads use zip file names', 'switch'],
+        ['DOWNLOAD_HELPER_SCRIPT_IS_VALID', 'download buttons', 'switch', 'in the viewer and on photo pages'],
+        ['HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY', 'only show them under the mouse', 'switch'],
+        ['SAME_FILENAME_AS_IN_ZIP', 'name single photos like those in a zip', 'switch'],
         ['SUPPRESS_FILENAME_SUFFIX', 'drop “-orig” from file names', 'switch'],
       ]],
     ],
@@ -86,9 +86,16 @@ defineModule((() => {
     clean: (key, value) => (typeof value === 'string' && key === 'BUTTON_TEXT' ? value.trim() : value),
     sync(inputs) {
       // the label only matters when buttons are shown; firefox can't open the overlay (as in the standalone script)
-      inputs.BUTTON_TEXT.disabled = !inputs.DISPLAY_ORIGINAL_BUTTONS.checked;
+      const button = inputs.DISPLAY_ORIGINAL_BUTTONS.checked, click = inputs.OVERRIDE_CLICK_EVENT.checked;
+      inputs.BUTTON_TEXT.disabled = !button;
+      // a click on the post button does the same as one on a photo; the places are only for photos
+      for (const key of ['CLICK', 'ALT_CLICK', 'SHIFT_CLICK']) inputs[`DEFAULT_ACTION_ON_${key}_EVENT`].disabled = !click && !button;
+      for (const key of ['TIMELINE', 'POST', 'MEDIA', 'DM']) inputs[`PLACE_${key}`].disabled = !click;
+      inputs.VIEWER_CAROUSEL.disabled = !inputs.DISPLAY_OVERLAY.checked;
+      inputs.HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY.disabled = !inputs.DOWNLOAD_HELPER_SCRIPT_IS_VALID.checked;
       if (/firefox/i.test(navigator.userAgent)) inputs.DISPLAY_OVERLAY.disabled = true;
     },
+    standalone: () => !!document.querySelector('#twOpenOriginalImage_touched:not([data-xtweaks])') && 'twOpenOriginalImage',
     start(settings) {
       // the viewer reads the page (body, theme, layout) when it starts: wait for it, like the standalone script (document-end)
       let on = false;

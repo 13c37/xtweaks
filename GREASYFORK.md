@@ -22,12 +22,12 @@
 - **star on gifs**: copies the bare gif instead of the post, ready for discord's gif favourites
 - other domains: fixupx.com, o.fixupx.com or your own
 
-### wheel on volume
+### video sound
 - **scroll** over a video's volume button or slider: louder or quieter, 1–5 or 10 % per step
 - anywhere else the wheel scrolls as usual
 - **sound while scrolling** (off by default): the video on screen plays with sound, one at a time
 
-### filter
+### hide posts
 - hides ads, suggestions, reposts, replies from blue-check accounts, ai-generated and paid posts, and posts with words you pick (plain or `/regex/`)
 - every filter is **off** until you switch it on. only your screen changes: no blocking, no muting, no requests
 - hidden posts disappear or leave one line with the reason and a **show** button
@@ -36,12 +36,12 @@
 <img src="https://raw.githubusercontent.com/13c37/xtweaks/main/docs/settings.webp" alt="the xtweaks settings panel" width="300">
 
 ### usage
-- settings: **scripts** in x's more menu (or the userscript manager menu → **settings**). switching a tweak on or off takes effect after reloading x
+- settings: **scripts** in x's more menu (or the userscript manager menu → **settings**). type to search them. switching a tweak on or off takes effect after reloading x
 - the download button sits in a post's action bar
 - **click** a photo → all originals on one page · **alt + click** → one per page · **shift + click** → download it
 
 ### want only one tweak?
-the single scripts stay maintained: [xembed](https://greasyfork.org/en/scripts/610190-xembed), [xsave](https://greasyfork.org/en/scripts/610085-xsave), [twOpenOriginalImage](https://greasyfork.org/en/scripts/606352). if one of them is installed too, xtweaks leaves that tweak to it, so nothing runs twice.
+the single scripts stay maintained: [xembed](https://greasyfork.org/en/scripts/610190-xembed), [xsave](https://greasyfork.org/en/scripts/610085-xsave), [twOpenOriginalImage](https://greasyfork.org/en/scripts/606352). if one of them is installed too, only one of the two does the work, so nothing runs twice; the settings panel says so when it is the single script.
 
 ### credits
 the photo viewer is **furyu**'s twOpenOriginalImage ([support furyu](https://memo.furyutei.com/about#send_donation)), with versions by coxxs; maintained by 13c37.

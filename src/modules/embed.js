@@ -1,6 +1,6 @@
 // ── embed: copy link copies an embed link (vxtwitter, fixupx, …) ─
 // also built into the single script xembed (github.com/13c37/xembed), whose docs/how-it-works.md explains it.
-// in sync with xembed 1.0.19
+// in sync with xembed 1.0.20
 defineModule((() => {
   const DOMAINS = [
     ['vxtwitter.com', 'vxtwitter.com'],
@@ -8,6 +8,7 @@ defineModule((() => {
     ['o.fixupx.com', 'o.fixupx.com (fxembed, old embed)'],
     ['custom', 'custom…'],
   ];
+  let ours = false; // this module does the work, not the standalone script
   const DEFAULTS = { domain: 'vxtwitter.com', custom: '', shareMenu: true, button: false, gif: true, ctrlC: true, toast: true, photo: true };
 
   /** "fixupx.com" from "https://FixupX.com/foo"; '' if it doesn't look like a host name */
@@ -19,12 +20,12 @@ defineModule((() => {
   return {
     id: 'embed',
     name: 'embed links',
-    hint: 'copy link copies a link that shows the post in discord and telegram',
+    hint: 'copied links show the post in discord and telegram',
     defaults: DEFAULTS,
     fields: [
       ['link', [
         ['domain', 'embed domain', DOMAINS],
-        ['custom', 'custom domain', 'text:d.fixupx.com', 'used when embed domain is custom, e.g. g.fixupx.com (gallery) or d.fixupx.com (media only)'],
+        ['custom', 'custom domain', 'text:d.fixupx.com', 'e.g. g.fixupx.com (gallery) or d.fixupx.com (media only)'],
         ['photo', 'keep the photo number', 'switch', 'from the photo viewer, link /photo/2 instead of the whole post'],
       ]],
       ['copy with', [
@@ -44,13 +45,14 @@ defineModule((() => {
     sync(inputs) {
       inputs.custom.disabled = inputs.domain.value !== 'custom';
     },
+    standalone: () => !ours && unsafeWindow.xembedLoaded && 'xembed',
     start,
   };
 
   function start(settings) {
     // the standalone xembed in the same browser: the first one to run does the work, the other stays inactive
     if (!APP.single && unsafeWindow.xembedLoaded) return console.info(LOG, 'embed: the standalone xembed is running, embed links stay off here');
-    unsafeWindow.xembedLoaded = true;
+    unsafeWindow.xembedLoaded = ours = true;
 
     const domain = () => (settings.domain === 'custom' ? cleanDomain(settings.custom) : settings.domain) || DEFAULTS.domain;
     const notify = (text) => settings.toast && toast(text);

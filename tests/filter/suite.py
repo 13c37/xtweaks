@@ -299,7 +299,7 @@ async def x_web(p):
 
 async def settings(p):
     b, pg, st = await setup(p, 'new')
-    await pg.evaluate('__settings()')
+    await pg.evaluate("() => { __settings(); document.querySelectorAll('.xt-open[aria-expanded=false]').forEach((b) => b.click()); }")
     row = lambda key: pg.locator(f'[data-key="filter.{key}"]')
     got = await pg.evaluate("[...document.querySelectorAll('[data-key^=\"filter.\"]')].map((e) => [e.dataset.key.slice(7), e.type === 'checkbox' ? e.checked : e.value])")
     check('settings 1 every filter is a switch, off by default', got == [['ads', False], ['suggested', False], ['reposts', False], ['verified', False], ['labels', False], ['words', False], ['list', ''], ['look', 'gone']], got)
@@ -327,7 +327,7 @@ async def settings(p):
     await b.close()
 
     b, pg, st = await setup(p, 'old')
-    await pg.evaluate('__settings()')
+    await pg.evaluate("() => { __settings(); document.querySelectorAll('.xt-open[aria-expanded=false]').forEach((b) => b.click()); }")
     await pg.locator('[data-key="filter.ads"]').check()
     await pg.wait_for_timeout(200)
     check('settings 9 old layout: posts loaded before need a reload, which it says', await pg.locator('.xt-toast').text_content() == 'Reload x to filter the posts already loaded')

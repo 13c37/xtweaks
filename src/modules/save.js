@@ -1,7 +1,8 @@
 // ── save: a download button on every post with media ───────────────────────
 // also built into the single script xsave (github.com/13c37/xsave), whose docs/how-it-works.md explains it.
-// in sync with xsave 1.8.13
+// in sync with xsave 1.8.14
 defineModule((() => {
+  let ours = false; // this module does the work, not the standalone script
   const DEFAULTS = { filename: '{user}-{id}-{n}', quoted: true, gifFormat: 'gif', gifFps: 'auto' };
   /** the file name parts, as buttons under the file name field */
   const TOKENS = [
@@ -19,11 +20,11 @@ defineModule((() => {
   return {
     id: 'save',
     name: 'download button',
-    hint: 'one button per post with media: original photos, best videos, gifs as .gif',
+    hint: 'photos, videos and gifs of a post in the best quality',
     defaults: DEFAULTS,
     fields: [
-      ['downloads', [
-        ['filename', 'file name', 'text:{user}-{id}-{n}', 'click a part below to add it'],
+      ['files', [
+        ['filename', 'file name', 'text:{user}-{id}-{n}', 'click a part below to insert it'],
         ['quoted', 'include media of quoted posts', 'switch'],
       ]],
       ['gifs', [
@@ -55,6 +56,7 @@ defineModule((() => {
       }));
       return h('div', { className: 'xt-help' }, example, h('div', { className: 'xt-tokens' }, ...parts));
     },
+    standalone: () => !ours && unsafeWindow.xsaveLoaded && 'xsave',
     start,
   };
 
@@ -75,7 +77,7 @@ defineModule((() => {
     // the standalone xsave in the same browser: the first one to run adds the buttons, the other stays inactive
     const page = unsafeWindow;
     if (!APP.single && page.xsaveLoaded) return console.info(LOG, 'save: the standalone xsave is running, download buttons stay off here');
-    page.xsaveLoaded = true;
+    page.xsaveLoaded = ours = true;
 
     // ── media store ──────────────────────────────────────────────────────────
     /** tweet id → { user, items: [{ type, url, ext }] } */

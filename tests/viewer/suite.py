@@ -726,7 +726,7 @@ async def new_settings_theme(p):
     px0=await pixel()
     await ev(pg,"()=>__menu[0].f()"); await quiet(pg)
     px1=await pixel()
-    check("L27 settings over a dark-scheme page: the page shows through x's modal mask", all(abs(b1-round(b0*0.6+m*0.4))<=3 for b0,b1,m in zip(px0,px1,(91,112,131))), (px0,px1))
+    check("L27 settings over a dark-scheme page: the page shows through the mask", all(abs(b1-round(b0*0.45))<=3 for b0,b1 in zip(px0,px1)), (px0,px1))
     await b.close()
 
 @section
